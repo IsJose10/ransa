@@ -8791,20 +8791,8 @@ body.app.ransa-workspace .ransa-workspace-footer {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }
-body.app .ransa-colaboradores .module-intro {
-  margin-bottom: 1.25rem;
-}
-body.app .ransa-colaboradores .module-intro h1 {
-  margin-bottom: 0.35rem;
-  color: #1d2b22;
-  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
-  font-weight: 700;
-}
-body.app .ransa-colaboradores .module-intro p {
-  margin: 0;
-  color: #647269;
-}
-body.app .ransa-colaboradores .form-tabs {
+body.app .ransa-colaboradores .form-tabs,
+body.app .ransa-dot-module .form-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -8814,223 +8802,466 @@ body.app .ransa-colaboradores .form-tabs {
   border-radius: 12px;
   background: #fff;
 }
-body.app .ransa-colaboradores .form-tabs__button {
-  flex: 1 1 140px;
-  padding: 0.7rem 0.9rem;
+body.app .ransa-colaboradores .form-tabs__button,
+body.app .ransa-dot-module .form-tabs__button {
+  flex: 1 1 130px;
+  padding: 0.65rem 0.85rem;
   border: 0;
   border-radius: 8px;
   color: #526158;
   background: transparent;
   font-weight: 600;
-  text-align: center;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
 }
-body.app .ransa-colaboradores .form-tabs__button[aria-selected=true] {
+body.app .ransa-colaboradores .form-tabs__button[aria-selected=true],
+body.app .ransa-dot-module .form-tabs__button[aria-selected=true] {
   color: #176b3a;
   background: #e9f5ed;
 }
-body.app .ransa-colaboradores .module-card {
-  margin-bottom: 1.25rem;
+body.app .ransa-colaboradores .form-tabs__button[aria-selected=true] .step-pill,
+body.app .ransa-dot-module .form-tabs__button[aria-selected=true] .step-pill {
+  background: var(--m-accent, #009A3F);
+  color: #fff;
+}
+body.app .ransa-colaboradores .step-pill,
+body.app .ransa-dot-module .step-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin-right: 0.35rem;
+  border-radius: 999px;
+  background: #e5ebe7;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+body.app .ransa-colaboradores .module-card,
+body.app .ransa-dot-module .module-card {
   border: 1px solid #e5ebe7;
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 8px 26px rgba(22, 51, 34, 0.05);
 }
-body.app .ransa-colaboradores .module-card__header {
-  padding: 1.2rem 1.35rem 0.85rem;
-  border-bottom: 1px solid #edf1ee;
-}
-body.app .ransa-colaboradores .module-card__body {
-  padding: 1.35rem;
-}
-body.app .ransa-colaboradores .module-card__title {
+body.app .ransa-colaboradores .module-card__title,
+body.app .ransa-dot-module .module-card__title {
   margin: 0;
   color: #24352a;
   font-size: 1.05rem;
   font-weight: 700;
 }
-body.app .ransa-colaboradores .module-card__description {
-  margin: 0.35rem 0 0;
-  color: #6b776f;
-  font-size: 0.9rem;
-}
-body.app .ransa-colaboradores .repeat-row {
-  padding: 1rem;
-  border: 1px solid #e7ece8;
+body.app .ransa-colaboradores .colab-context-bar,
+body.app .ransa-colaboradores .colab-picker,
+body.app .ransa-colaboradores .approval-toolbar,
+body.app .ransa-dot-module .colab-context-bar,
+body.app .ransa-dot-module .colab-picker,
+body.app .ransa-dot-module .approval-toolbar {
+  padding: 0.85rem 1rem;
+  border: 1px solid #dfe7e1;
   border-radius: 10px;
-  background: #fbfcfb;
+  background: #f7faf8;
 }
-body.app .ransa-colaboradores .repeat-row + .repeat-row {
-  margin-top: 0.85rem;
+body.app .ransa-colaboradores .colab-picker__results,
+body.app .ransa-dot-module .colab-picker__results {
+  margin-top: 0.5rem;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid #dbe4de;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.07);
 }
-body.app .ransa-colaboradores .choice-grid {
+body.app .ransa-colaboradores .colab-picker__results--compact,
+body.app .ransa-dot-module .colab-picker__results--compact {
+  max-height: 150px;
+}
+body.app .ransa-colaboradores .colab-picker__item,
+body.app .ransa-dot-module .colab-picker__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.55rem 0.85rem;
+  border: 0;
+  border-bottom: 1px solid #eef2ef;
+  background: transparent;
+  text-align: left;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+body.app .ransa-colaboradores .colab-picker__item:last-child,
+body.app .ransa-dot-module .colab-picker__item:last-child {
+  border-bottom: 0;
+}
+body.app .ransa-colaboradores .colab-picker__item:hover,
+body.app .ransa-dot-module .colab-picker__item:hover {
+  background: #ecf7f0;
+}
+body.app .ransa-colaboradores .approval-kpi,
+body.app .ransa-dot-module .approval-kpi {
+  padding: 0.45rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+body.app .ransa-colaboradores .approval-kpi--pending,
+body.app .ransa-dot-module .approval-kpi--pending {
+  background: #fff3df;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+body.app .ransa-colaboradores .approval-kpi--approved,
+body.app .ransa-dot-module .approval-kpi--approved {
+  background: #e7f5ec;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+body.app .ransa-colaboradores .approval-kpi--rejected,
+body.app .ransa-dot-module .approval-kpi--rejected {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+body.app .ransa-colaboradores .approval-search-addon,
+body.app .ransa-dot-module .approval-search-addon {
+  border-color: rgba(243, 146, 0, 0.45);
+  background: #fff3df;
+  color: #c77800;
+}
+body.app .ransa-colaboradores .choice-grid,
+body.app .ransa-dot-module .choice-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 0.6rem;
 }
-body.app .ransa-colaboradores .choice-grid__item {
+body.app .ransa-colaboradores .choice-grid__item,
+body.app .ransa-dot-module .choice-grid__item {
   display: flex;
   align-items: flex-start;
   gap: 0.55rem;
-  min-height: 42px;
-  padding: 0.65rem 0.75rem;
+  padding: 0.6rem 0.75rem;
   border: 1px solid #e7ece8;
   border-radius: 8px;
   background: #fbfcfb;
   cursor: pointer;
 }
-body.app .ransa-colaboradores .choice-grid__item input {
+body.app .ransa-colaboradores .choice-grid__item input,
+body.app .ransa-dot-module .choice-grid__item input {
   margin-top: 0.2rem;
   accent-color: #17823e;
 }
-body.app .ransa-colaboradores .catalog-warning {
+body.app .ransa-colaboradores .module-actions,
+body.app .ransa-dot-module .module-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+body.app .ransa-colaboradores,
+body.app .ransa-dot-module {
+  /* Paso 4: Tabla de aprobación */
+}
+body.app .ransa-colaboradores .approval-search-input,
+body.app .ransa-dot-module .approval-search-input {
+  border-color: rgba(243, 146, 0, 0.45);
+  background: #fffaf0;
+}
+body.app .ransa-colaboradores .approval-search-input:focus,
+body.app .ransa-dot-module .approval-search-input:focus {
+  border-color: var(--m-warning, #F39200);
+  box-shadow: 0 0 0 0.2rem rgba(243, 146, 0, 0.18);
+  background: #fff;
+}
+body.app .ransa-colaboradores .approval-table,
+body.app .ransa-dot-module .approval-table {
+  margin-bottom: 0;
+  font-size: 0.86rem;
+}
+body.app .ransa-colaboradores .approval-table thead th,
+body.app .ransa-dot-module .approval-table thead th {
+  padding: 0.85rem 0.65rem;
+  background: #fffaf0;
+  border-bottom: 2px solid var(--m-warning, #F39200);
+  color: #b45309;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+body.app .ransa-colaboradores .approval-table tbody tr,
+body.app .ransa-dot-module .approval-table tbody tr {
+  border-bottom: 2px solid rgba(243, 146, 0, 0.45);
+  transition: background-color 120ms ease;
+}
+body.app .ransa-colaboradores .approval-table tbody tr:hover,
+body.app .ransa-dot-module .approval-table tbody tr:hover {
+  background: #fbfdfc;
+}
+body.app .ransa-colaboradores .approval-table tbody td,
+body.app .ransa-dot-module .approval-table tbody td {
+  padding: 0.85rem 0.65rem;
+  vertical-align: middle;
+}
+body.app .ransa-colaboradores .approval-talla-select,
+body.app .ransa-dot-module .approval-talla-select {
+  min-width: 105px;
+}
+body.app .ransa-colaboradores .approval-input,
+body.app .ransa-dot-module .approval-input {
+  min-width: 120px;
+}
+body.app .ransa-colaboradores .approval-actions,
+body.app .ransa-dot-module .approval-actions {
+  display: inline-flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+body.app .ransa-colaboradores .btn-approval-icon,
+body.app .ransa-dot-module .btn-approval-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border-radius: 8px;
+}
+body.app .ransa-colaboradores,
+body.app .ransa-dot-module {
+  /* Paso 5: Acta y firma (base DEMO) */
+}
+body.app .ransa-colaboradores .acta-entrega,
+body.app .ransa-dot-module .acta-entrega {
+  padding: 1.75rem 2rem;
+}
+body.app .ransa-colaboradores .acta-entrega__top,
+body.app .ransa-dot-module .acta-entrega__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+body.app .ransa-colaboradores .acta-entrega__logo,
+body.app .ransa-dot-module .acta-entrega__logo {
+  max-height: 46px;
+  width: auto;
+}
+body.app .ransa-colaboradores .acta-entrega__title,
+body.app .ransa-dot-module .acta-entrega__title {
+  margin: 0 0 1.25rem;
+  color: #111827;
+  font-size: 1.35rem;
+  font-weight: 800;
+  text-align: center;
+}
+body.app .ransa-colaboradores .acta-entrega__fields,
+body.app .ransa-dot-module .acta-entrega__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+body.app .ransa-colaboradores .acta-field,
+body.app .ransa-dot-module .acta-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px dashed #e5e7eb;
+}
+body.app .ransa-colaboradores .acta-field__label,
+body.app .ransa-dot-module .acta-field__label {
+  color: #111827;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+body.app .ransa-colaboradores .acta-section__sublabel,
+body.app .ransa-dot-module .acta-section__sublabel {
+  margin-top: 0.3rem;
+  color: #374151;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+body.app .ransa-colaboradores .acta-items-list,
+body.app .ransa-dot-module .acta-items-list {
+  margin: 0.4rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.92rem;
+}
+body.app .ransa-colaboradores .acta-firma-box,
+body.app .ransa-dot-module .acta-firma-box {
   margin-top: 0.45rem;
-  color: #775f25;
-  font-size: 0.82rem;
+  padding: 0.75rem 1rem;
+  min-height: 90px;
+  display: flex;
+  align-items: center;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fafafa;
 }
-body.app .ransa-colaboradores {
-  /* Base de firma (estructura DEMO) */
+body.app .ransa-colaboradores .acta-firma-box img,
+body.app .ransa-dot-module .acta-firma-box img {
+  max-height: 110px;
+  max-width: 300px;
+  object-fit: contain;
+  background: #fff;
 }
-body.app .ransa-colaboradores .area-firma {
-  margin-top: 0.5rem;
+body.app .ransa-colaboradores .acta-entrega__footer,
+body.app .ransa-dot-module .acta-entrega__footer {
+  margin-top: 1.25rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #eef0f3;
 }
-body.app .ransa-colaboradores #canvasFirma {
+body.app .ransa-colaboradores #canvasFirma,
+body.app .ransa-dot-module #canvasFirma {
   display: block;
   width: 100%;
-  height: 250px;
+  height: 240px;
   border: 2px solid #374151;
   border-radius: 8px;
   background: #fff;
   cursor: crosshair;
   touch-action: none;
 }
-body.app .ransa-colaboradores .firma-botones,
-body.app .ransa-colaboradores .encabezado-firmas {
+body.app .ransa-colaboradores .firma-botones, body.app .ransa-colaboradores .encabezado-firmas,
+body.app .ransa-dot-module .firma-botones,
+body.app .ransa-dot-module .encabezado-firmas {
   display: flex;
   gap: 10px;
   align-items: center;
   flex-wrap: wrap;
 }
-body.app .ransa-colaboradores .firma-botones {
+body.app .ransa-colaboradores .firma-botones,
+body.app .ransa-dot-module .firma-botones {
   margin-top: 14px;
 }
-body.app .ransa-colaboradores .firma-btn {
-  padding: 10px 16px;
+body.app .ransa-colaboradores .encabezado-firmas,
+body.app .ransa-dot-module .encabezado-firmas {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+body.app .ransa-colaboradores .firma-btn,
+body.app .ransa-dot-module .firma-btn {
+  padding: 9px 15px;
   border: 0;
   border-radius: 6px;
   color: #fff;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: opacity 140ms ease;
 }
-body.app .ransa-colaboradores .firma-btn:hover {
-  opacity: 0.88;
-}
-body.app .ransa-colaboradores .firma-btn:disabled {
-  cursor: wait;
+body.app .ransa-colaboradores .firma-btn:disabled,
+body.app .ransa-dot-module .firma-btn:disabled {
   opacity: 0.65;
+  cursor: wait;
 }
-body.app .ransa-colaboradores #limpiar {
+body.app .ransa-colaboradores #limpiar,
+body.app .ransa-dot-module #limpiar {
   background: #dc2626;
 }
-body.app .ransa-colaboradores #descargar,
-body.app .ransa-colaboradores .firma-guardada button {
+body.app .ransa-colaboradores #descargar, body.app .ransa-colaboradores .firma-guardada button,
+body.app .ransa-dot-module #descargar,
+body.app .ransa-dot-module .firma-guardada button {
   background: #2563eb;
 }
-body.app .ransa-colaboradores #guardar {
+body.app .ransa-colaboradores #guardar,
+body.app .ransa-dot-module #guardar {
   background: #16a34a;
 }
-body.app .ransa-colaboradores #actualizarFirmas {
+body.app .ransa-colaboradores #actualizarFirmas,
+body.app .ransa-dot-module #actualizarFirmas {
   background: #7c3aed;
 }
-body.app .ransa-colaboradores .firma-mensaje {
-  min-height: 24px;
-  margin-top: 14px;
+body.app .ransa-colaboradores .firma-mensaje,
+body.app .ransa-dot-module .firma-mensaje {
+  min-height: 22px;
+  margin-top: 12px;
   font-weight: 600;
 }
-body.app .ransa-colaboradores .firma-resultado,
-body.app .ransa-colaboradores .firma-formulario,
-body.app .ransa-colaboradores .verificacion-firma,
-body.app .ransa-colaboradores .firma-guardada {
-  margin-top: 14px;
-  padding: 14px;
+body.app .ransa-colaboradores .firma-resultado, body.app .ransa-colaboradores .firma-formulario, body.app .ransa-colaboradores .verificacion-firma, body.app .ransa-colaboradores .firma-guardada,
+body.app .ransa-dot-module .firma-resultado,
+body.app .ransa-dot-module .firma-formulario,
+body.app .ransa-dot-module .verificacion-firma,
+body.app .ransa-dot-module .firma-guardada {
+  margin-top: 12px;
+  padding: 12px;
   border-radius: 8px;
   background: #f3f4f6;
 }
-body.app .ransa-colaboradores .firma-resultado img,
-body.app .ransa-colaboradores .firma-formulario img,
-body.app .ransa-colaboradores .verificacion-firma img {
+body.app .ransa-colaboradores .firma-formulario img, body.app .ransa-colaboradores .verificacion-firma img,
+body.app .ransa-dot-module .firma-formulario img,
+body.app .ransa-dot-module .verificacion-firma img {
   display: block;
   max-width: 100%;
   margin-top: 8px;
   background: #fff;
   border: 1px solid #d1d5db;
 }
-body.app .ransa-colaboradores .firmas-guardadas {
-  margin-top: 24px;
-  padding-top: 20px;
+body.app .ransa-colaboradores .firmas-guardadas,
+body.app .ransa-dot-module .firmas-guardadas {
+  margin-top: 20px;
+  padding-top: 16px;
   border-top: 1px solid #d1d5db;
 }
-body.app .ransa-colaboradores .encabezado-firmas {
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-body.app .ransa-colaboradores .encabezado-firmas h3 {
-  margin: 0 0 4px;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #1f2937;
-}
-body.app .ransa-colaboradores .encabezado-firmas p {
-  margin: 0;
-  color: #4b5563;
-  font-size: 0.9rem;
-}
-body.app .ransa-colaboradores .lista-firmas {
+body.app .ransa-colaboradores .lista-firmas,
+body.app .ransa-dot-module .lista-firmas {
   display: grid;
   gap: 10px;
 }
-body.app .ransa-colaboradores .firma-guardada {
+body.app .ransa-colaboradores .firma-guardada,
+body.app .ransa-dot-module .firma-guardada {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   margin-top: 0;
 }
-body.app .ransa-colaboradores .firma-guardada p {
+body.app .ransa-colaboradores .firma-guardada p,
+body.app .ransa-dot-module .firma-guardada p {
   margin: 0;
-  color: #374151;
   font-size: 0.9rem;
 }
-body.app .ransa-colaboradores .verificacion-firma {
+body.app .ransa-colaboradores .verificacion-firma,
+body.app .ransa-dot-module .verificacion-firma {
   border: 1px solid #86efac;
   background: #ecfdf5;
 }
-body.app .ransa-colaboradores .module-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  padding-top: 0.25rem;
-}
 @media (max-width: 575.98px) {
-  body.app .ransa-colaboradores .module-card__body {
+  body.app .ransa-colaboradores .acta-entrega,
+  body.app .ransa-dot-module .acta-entrega {
     padding: 1rem;
   }
-  body.app .ransa-colaboradores .encabezado-firmas,
-  body.app .ransa-colaboradores .firma-guardada {
+  body.app .ransa-colaboradores .encabezado-firmas, body.app .ransa-colaboradores .firma-guardada,
+  body.app .ransa-dot-module .encabezado-firmas,
+  body.app .ransa-dot-module .firma-guardada {
     align-items: stretch;
     flex-direction: column;
   }
-  body.app .ransa-colaboradores .module-actions {
+  body.app .ransa-colaboradores .module-actions,
+  body.app .ransa-dot-module .module-actions {
     flex-direction: column-reverse;
   }
-  body.app .ransa-colaboradores .module-actions .btn {
+  body.app .ransa-colaboradores .module-actions .btn,
+  body.app .ransa-dot-module .module-actions .btn {
     width: 100%;
   }
 }
 
+@media print {
+  body.app {
+    background: #fff !important;
+  }
+  body.app .menu-sidebar, body.app .header-desktop, body.app .header-mobile, body.app .ransa-workspace-footer, body.app .no-print {
+    display: none !important;
+  }
+  body.app .page-container, body.app .main-content, body.app .section__content, body.app .ransa-colaboradores, body.app .ransa-dot-module, body.app .acta-entrega {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+}
 /* Ransa final workspace polish */
 body.app .workspace-layout {
   margin-top: 8px;

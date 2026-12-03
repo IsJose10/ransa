@@ -167,6 +167,18 @@ test('CAPA DE LÓGICA: RansaLogic validaciones y normalización de datos', () =>
       firma: 'data:image/png;base64,abc'
     }
   );
+
+  // 7. Validaciones del flujo de 5 pasos (tablas Dot_*)
+  assert.equal(RansaLogic.calculateAgeFromBirthdate('2000-01-15', new Date(2026, 11, 3)), '26');
+  assert.equal(RansaLogic.calculateAgeFromBirthdate('bad-date'), '');
+  assert.equal(RansaLogic.validatePersonalDotacion({ nombre: 'Juan Pérez', cedula: '100200' }).isValid, true);
+  assert.equal(RansaLogic.validatePersonalDotacion({ nombre: '', cedula: '12' }).isValid, false);
+  assert.equal(RansaLogic.validateInfoLaboral({ colaborador_id: 0 }).isValid, false);
+  assert.equal(RansaLogic.validateInfoLaboral({ colaborador_id: 5 }).isValid, true);
+  assert.equal(RansaLogic.validateSolicitudDotacion({ colaborador_id: 5, vigencia_id: 1, items: [{ dotacion_id: 3 }] }).isValid, true);
+  assert.equal(RansaLogic.validateSolicitudDotacion({ colaborador_id: 5, vigencia_id: 1, items: [] }).isValid, false);
+  assert.equal(RansaLogic.validateAprobacionDotacion({ id: 9, estado_dotacion: 'Rechazado', motivo_rechazo: '' }).isValid, false);
+  assert.equal(RansaLogic.validateAprobacionDotacion({ id: 9, estado_dotacion: 'Aprobado' }).isValid, true);
 });
 
 test('CAPA DE CONEXIÓN: RansaConnection peticiones y carga de fragmentos', async () => {
@@ -245,6 +257,30 @@ test('CAPA DE CONEXIÓN: RansaConnection peticiones y carga de fragmentos', asyn
   const listed = await firmaCtx.RansaConnection.listFirmas();
   assert.equal(listed.firmas.length, 1);
   assert.equal(listed.firmas[0].id, 9);
+
+  // Test capa de conexión de dotación (5 pasos Dot_*)
+  const dotCtx = createSandboxContext({
+    fetch: async (url, options = {}) => {
+      requestedUrl = url;
+      requestedMethod = options.method || 'GET';
+      requestedBody = options.body;
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json; charset=utf-8' },
+        json: async () => ({ ok: true, csrf_token: 'tok-123', asignaciones: [] })
+      };
+    }
+  });
+  vm.runInContext(connectionSrc, dotCtx);
+  const boot = await dotCtx.RansaConnection.getDotacionBootstrap();
+  assert.equal(boot.csrf_token, 'tok-123');
+  assert.equal(requestedUrl, 'dotacion_api.php?accion=bootstrap');
+
+  await dotCtx.RansaConnection.savePersonalDotacion({ nombre: 'Ana', cedula: '12345' }, 'tok-123');
+  assert.equal(requestedUrl, 'dotacion_api.php');
+  assert.equal(requestedMethod, 'POST');
+  assert.equal(JSON.parse(requestedBody).accion, 'guardar_personal');
 });
 
 test('CAPA DE FRONT / UI: RansaUI orquestación, puentes legacy y delegación', () => {
