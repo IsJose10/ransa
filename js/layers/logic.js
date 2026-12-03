@@ -275,6 +275,45 @@
       return payload;
     },
 
+    calculateAgeFromBirthdate(nacimiento, ref = new Date()) {
+      if (typeof nacimiento !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(nacimiento.trim())) return '';
+      const [y, m, d] = nacimiento.trim().split('-').map(Number);
+      const b = new Date(y, m - 1, d);
+      if (b.getFullYear() !== y || b.getMonth() !== m - 1 || b.getDate() !== d) return '';
+      let age = ref.getFullYear() - y - ((ref.getMonth() + 1 < m || (ref.getMonth() + 1 === m && ref.getDate() < d)) ? 1 : 0);
+      return age >= 0 && age <= 120 ? String(age) : '';
+    },
+
+    validatePersonalDotacion(d = {}) {
+      const errors = [];
+      if (!String(d.nombre || '').trim() || String(d.nombre || '').trim().length < 2) errors.push('El nombre es obligatorio.');
+      if (!String(d.cedula || '').trim() || String(d.cedula || '').trim().length < 4) errors.push('La cédula es obligatoria.');
+      if (d.nacimiento && !/^\d{4}-\d{2}-\d{2}$/.test(String(d.nacimiento).trim())) errors.push('Fecha de nacimiento inválida.');
+      return { isValid: errors.length === 0, errors };
+    },
+
+    validateInfoLaboral(d = {}) {
+      const errors = Number(d.colaborador_id) > 0 ? [] : ['Primero guarda o selecciona un colaborador en el Paso 1.'];
+      return { isValid: errors.length === 0, errors };
+    },
+
+    validateSolicitudDotacion(d = {}) {
+      const errors = [];
+      if (!(Number(d.colaborador_id) > 0)) errors.push('Selecciona o crea un colaborador.');
+      if (!(Number(d.vigencia_id) > 0)) errors.push('Selecciona una vigencia.');
+      if (!Array.isArray(d.items) || !d.items.length) errors.push('Selecciona al menos un elemento de dotación.');
+      return { isValid: errors.length === 0, errors };
+    },
+
+    validateAprobacionDotacion(d = {}) {
+      const errors = [];
+      const est = String(d.estado_dotacion || '').trim();
+      if (!(Number(d.id) > 0)) errors.push('Registro no válido.');
+      if (!['Aprobado', 'Rechazado', 'Pendiente'].includes(est)) errors.push('Estado no válido.');
+      if (est === 'Rechazado' && !String(d.motivo_rechazo || '').trim()) errors.push('Indica el motivo de rechazo.');
+      return { isValid: errors.length === 0, errors };
+    },
+
     /**
      * Filtra filas de una tabla basado en una lista de registros y un criterio de búsqueda
      */
