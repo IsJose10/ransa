@@ -1789,6 +1789,49 @@ body.app.auth-page {
   padding: 24px 16px;
 }
 
+body.app.auth-page.login-page {
+  position: relative;
+  isolation: isolate;
+  overflow-x: hidden;
+  background: #fff;
+  justify-content: center;
+}
+
+body.app.auth-page.login-page::before {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  top: 50%;
+  left: clamp(16px, 5vw, 80px);
+  width: min(30vw, 460px);
+  height: min(68vh, 620px);
+  transform: translateY(-50%);
+  background: url("../images/brand/siac-login-mascot.png") center/contain no-repeat;
+  pointer-events: none;
+}
+
+body.app.auth-page.login-page::after {
+  content: "SIAC";
+  position: fixed;
+  z-index: 0;
+  top: 18px;
+  right: clamp(18px, 3vw, 48px);
+  color: #008b43;
+  font-family: var(--m-font);
+  font-size: clamp(18px, 2vw, 26px);
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+  pointer-events: none;
+}
+
+body.app.auth-page.login-page .login-wrap {
+  width: 100%;
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
 body.app.auth-page .page-wrapper,
 body.app.auth-page .page-content--bge5,
 body.app.auth-page .container {
@@ -1812,6 +1855,10 @@ body.app.auth-page .login-content {
   border-radius: 12px;
   box-shadow: 0 12px 32px rgba(18, 59, 39, 0.08);
   padding: 30px;
+}
+
+body.app.auth-page.login-page .login-content {
+  width: 100%;
 }
 
 body.app.auth-page .auth-brand-wrapper {
@@ -2169,6 +2216,24 @@ body.app.auth-page .login-logo {
   display: none;
 }
 
+@media (max-width: 767.98px) {
+  body.app.auth-page.login-page::before {
+    top: 12px;
+    left: 12px;
+    width: min(38vw, 180px);
+    height: min(27vh, 220px);
+    transform: none;
+  }
+  body.app.auth-page.login-page::after {
+    top: 18px;
+    right: 18px;
+    font-size: 18px;
+  }
+  body.app.auth-page.login-page .login-content {
+    max-width: 440px;
+    padding: 24px;
+  }
+}
 /* ============================================================================
    Modernization of vintage component classes
    These rules tame legacy class names so existing markup looks modern even
@@ -8976,6 +9041,7 @@ body.app .ransa-dot-module .approval-search-input:focus {
 body.app .ransa-colaboradores .approval-table,
 body.app .ransa-dot-module .approval-table {
   margin-bottom: 0;
+  min-width: 1240px;
   font-size: 0.86rem;
 }
 body.app .ransa-colaboradores .approval-table thead th,
@@ -8992,16 +9058,16 @@ body.app .ransa-dot-module .approval-table thead th {
 }
 body.app .ransa-colaboradores .approval-table tbody tr,
 body.app .ransa-dot-module .approval-table tbody tr {
-  border-bottom: 2px solid rgba(243, 146, 0, 0.45);
+  border-bottom: 1px solid #e8eee9;
   transition: background-color 120ms ease;
 }
 body.app .ransa-colaboradores .approval-table tbody tr:hover,
 body.app .ransa-dot-module .approval-table tbody tr:hover {
-  background: #fbfdfc;
+  background: #f7fbf8;
 }
 body.app .ransa-colaboradores .approval-table tbody td,
 body.app .ransa-dot-module .approval-table tbody td {
-  padding: 0.85rem 0.65rem;
+  padding: 0.75rem 0.65rem;
   vertical-align: middle;
 }
 body.app .ransa-colaboradores .approval-talla-select,
@@ -9027,6 +9093,42 @@ body.app .ransa-dot-module .btn-approval-icon {
   height: 2.2rem;
   padding: 0;
   border-radius: 8px;
+}
+body.app .ransa-colaboradores .approval-items-cell,
+body.app .ransa-dot-module .approval-items-cell {
+  min-width: 285px;
+}
+body.app .ransa-colaboradores .approval-items-list,
+body.app .ransa-dot-module .approval-items-list {
+  display: grid;
+  gap: 0.4rem;
+}
+body.app .ransa-colaboradores .approval-item,
+body.app .ransa-dot-module .approval-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #e8eee9;
+  border-radius: 8px;
+  background: #fbfdfb;
+}
+body.app .ransa-colaboradores .approval-item__detail,
+body.app .ransa-dot-module .approval-item__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+body.app .ransa-colaboradores .approval-item .approval-talla-select,
+body.app .ransa-dot-module .approval-item .approval-talla-select {
+  flex: 0 0 100px;
+}
+body.app .ransa-colaboradores .approval-request-meta,
+body.app .ransa-dot-module .approval-request-meta {
+  display: block;
+  margin-top: 0.45rem;
+  color: #64746a;
 }
 body.app .ransa-colaboradores,
 body.app .ransa-dot-module {

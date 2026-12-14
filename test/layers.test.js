@@ -317,6 +317,23 @@ test('CAPA DE FRONT / UI: RansaUI orquestación, puentes legacy y delegación', 
   assert.equal(typeof ver, 'function', 'ver() global bridge debe existir');
   assert.equal(typeof restablecer, 'function', 'restablecer() global bridge debe existir');
 
+  let userRoleView = true;
+  const associationCalls = [];
+  ctx.document.querySelector = selector =>
+    selector === '[data-ransa-association="user-role"]' && userRoleView ? {} : null;
+  RansaUI.userRoles.query = () => associationCalls.push('user-query');
+  RansaUI.roleApps.query = () => associationCalls.push('app-query');
+  RansaUI.userRoles.toggle = (...args) => associationCalls.push(['user-toggle', ...args]);
+  RansaUI.roleApps.toggle = (...args) => associationCalls.push(['app-toggle', ...args]);
+
+  ctx.consultar();
+  ctx.actualizar('role-2', 17, 2);
+  assert.deepEqual(associationCalls, ['user-query', ['user-toggle', 'role-2', 17, 2]]);
+
+  userRoleView = false;
+  ctx.consultar();
+  assert.equal(associationCalls[associationCalls.length - 1], 'app-query');
+
   // 1. Test ver(cod)
   ver(42);
   assert.equal(fragmentLoadedUrl, 'roles.php');
