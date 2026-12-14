@@ -8,8 +8,7 @@
 (function (global) {
   'use strict';
 
-  const getViewTitle = () => document.querySelector('h3')?.textContent || '';
-  const isUserRoleView = () => getViewTitle().includes('USUARIOS');
+  const isUserRoleView = () => Boolean(document.querySelector('[data-ransa-association="user-role"]'));
 
   global.restablecer = function () {
     const hasRoleForm = document.getElementById('codigo') && document.getElementById('nombre');

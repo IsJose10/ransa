@@ -272,459 +272,361 @@
     },
 
     colaboradores: {
-      getState() {
-        try { return JSON.parse(global.sessionStorage?.getItem('ransa_dot_state') || '{}'); }
-        catch (_) { return {}; }
-      },
-      setState(patch = {}) {
-        const next = { ...this.getState(), ...patch };
+      getState() { try { return JSON.parse(global.sessionStorage?.getItem('ransa_dot_state') || '{}'); } catch (_) { return {}; } },
+      setState(p = {}) {
+        const next = { ...this.getState(), ...p };
         try { global.sessionStorage?.setItem('ransa_dot_state', JSON.stringify(next)); } catch (_) {}
         return next;
       },
 
       bind(container) {
-        const scope = container || document;
-        const root = scope.querySelector('[data-dot-module], [data-colaboradores-dotacion]');
+        const root = (container || document).querySelector('[data-dot-module], [data-colaboradores-dotacion]');
         if (!root || root.dataset.bound === 'true') return;
         root.dataset.bound = 'true';
 
         const mod = root.dataset.dotModule || '';
+        const standalone = Boolean(mod);
         const q = (s) => root.querySelector(s);
-        const mk = (tag, props = {}, text = '') => {
-          const el = document.createElement(tag);
-          Object.entries(props).forEach(([k, v]) => {
-            if (k === 'dataset') Object.assign(el.dataset, v);
-            else el[k] = v;
-          });
-          if (text) el.textContent = text;
+        const mk = (t, p = {}, txt = '') => {
+          const el = document.createElement(t);
+          Object.entries(p).forEach(([k, v]) => k === 'dataset' ? Object.assign(el.dataset, v) : (el[k] = v));
+          if (txt) el.textContent = txt;
           return el;
         };
 
         const tabs = Array.from(root.querySelectorAll('[data-form-tab]'));
         const panels = Array.from(root.querySelectorAll('[data-form-panel]'));
-        const canvas = q('#canvasFirma');
-        const ctx = canvas ? canvas.getContext('2d') : null;
+        const canvas = q('#canvasFirma'), ctx = canvas ? canvas.getContext('2d') : null;
+        let csrf = '', cat = { colaboradores: [], tipos_dotacion: [], elementos_dotacion: [], vigencias: [], tallas: [] };
+        let colab = null, draw = false, hasSig = false, sigId = null;
 
-        let csrfToken = '';
-        let catalogos = { colaboradores: [], tipos_dotacion: [], elementos_dotacion: [], vigencias: [], tallas: [] };
-        let activeColab = null;
-        let dibujando = false;
-        let tieneFirma = false;
-        let firmaId = null;
-
-        const openModule = (url) => Connection().loadFragment(url, {}, 'contenedor', { method: 'GET' });
-
-        const setBanner = (type, text, actions = []) => {
+        const go = (url) => Connection().loadFragment(url, {}, 'contenedor', { method: 'GET' });
+        const msgSig = (t, c = '#374151') => { const e = q('#mensaje'); if (e) { e.textContent = t; e.style.color = c; } };
+        const banner = (type, text, btns = []) => {
           const el = q('#form-message');
           if (!el) return;
           if (!text) { el.className = 'mt-3 no-print'; el.innerHTML = ''; return; }
           el.className = `alert alert-${type} d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 no-print`;
           el.innerHTML = '';
           el.appendChild(mk('span', {}, text));
-          if (actions.length) {
-            const grp = mk('div', { className: 'd-flex flex-wrap gap-2' });
-            actions.forEach(([label, url, btnClass = 'btn-sm btn-primary']) => {
-              const b = mk('button', { type: 'button', className: `btn ${btnClass}` }, label);
-              b.addEventListener('click', () => openModule(url));
-              grp.appendChild(b);
+          if (btns.length) {
+            const g = mk('div', { className: 'd-flex flex-wrap gap-2' });
+            btns.forEach(([l, u, cls = 'btn-sm btn-primary']) => {
+              const b = mk('button', { type: 'button', className: `btn ${cls}` }, l);
+              b.addEventListener('click', () => go(u));
+              g.appendChild(b);
             });
-            el.appendChild(grp);
+            el.appendChild(g);
           }
         };
 
-        const msgFirma = (t, c = '#374151') => {
-          const el = q('#mensaje');
-          if (el) { el.textContent = t; el.style.color = c; }
-        };
-
-        const fillSel = (sel, items, emptyLabel, selected = '') => {
+        const fillSel = (sel, items, empty, selected = '') => {
           if (!sel) return;
           sel.innerHTML = '';
-          if (emptyLabel !== null) sel.appendChild(mk('option', { value: '' }, emptyLabel));
-          items.forEach((it) => {
-            const val = typeof it === 'object' ? it.value : it;
-            const lbl = typeof it === 'object' ? it.label : it;
-            sel.appendChild(mk('option', { value: String(val) }, String(lbl)));
-          });
+          if (empty !== null) sel.appendChild(mk('option', { value: '' }, empty));
+          items.forEach((it) => sel.appendChild(mk('option', { value: String(it?.value ?? it) }, String(it?.label ?? it))));
           if (selected !== undefined && selected !== null) sel.value = String(selected);
         };
 
-        const fillDl = (id, vals) => {
-          const dl = q(`#${id}`);
-          if (!dl) return;
-          dl.innerHTML = '';
-          vals.forEach((v) => dl.appendChild(mk('option', { value: String(v) })));
-        };
-
-        // Renderiza resultados filtrados en cualquier picker sin usar <select>
-        const renderPickerList = (box, query, onPick, excludeId = 0) => {
+        const showMatches = (box, query, onPick, skipId = 0) => {
           if (!box) return;
-          const matches = catalogos.colaboradores
-            .filter((c) => Number(c.id) !== Number(excludeId) && (!query || Logic().matchesSearch(`${c.nombre} ${c.cedula}`, query)))
-            .slice(0, 20);
+          const m = cat.colaboradores.filter((c) => Number(c.id) !== Number(skipId) && (!query || Logic().matchesSearch(`${c.nombre} ${c.cedula}`, query))).slice(0, 20);
           box.innerHTML = '';
-          if (!matches.length) {
-            box.appendChild(mk('div', { className: 'p-2 text-muted small' }, 'Sin coincidencias.'));
-          } else {
-            matches.forEach((c) => {
-              const btn = mk('button', { type: 'button', className: 'colab-picker__item' });
-              btn.append(mk('span', { className: 'fw-semibold' }, c.nombre), mk('span', { className: 'badge bg-light text-dark border' }, c.cedula));
-              btn.addEventListener('click', () => { box.hidden = true; onPick(c); });
-              box.appendChild(btn);
-            });
-          }
+          if (!m.length) box.appendChild(mk('div', { className: 'p-2 text-muted small' }, 'Sin coincidencias.'));
+          else m.forEach((c) => {
+            const b = mk('button', { type: 'button', className: 'colab-picker__item' });
+            b.append(mk('span', { className: 'fw-semibold' }, c.nombre), mk('span', { className: 'badge bg-light text-dark border' }, c.cedula));
+            b.addEventListener('click', () => { box.hidden = true; onPick(c); });
+            box.appendChild(b);
+          });
           box.hidden = false;
         };
 
-        const syncColabPickers = () => {
-          const curId = activeColab ? String(activeColab.id) : '';
-          fillSel(q('#global-colaborador-select'), catalogos.colaboradores.map((c) => ({ value: c.id, label: `${c.nombre} — ${c.cedula}` })), '-- Nuevo colaborador --', curId);
-          fillSel(q('#acta-colaborador-select'), catalogos.colaboradores.map((c) => ({ value: c.id, label: `${c.nombre} — ${c.cedula}` })), '-- Seleccionar colaborador --', curId);
-        };
-
-        const setActiveColab = (colab, infoLab = undefined) => {
-          activeColab = colab?.id ? { ...colab, id: Number(colab.id) } : null;
-          this.setState({ colabId: activeColab ? activeColab.id : null });
-          const label = activeColab ? `${activeColab.nombre} · ${activeColab.cedula}` : (mod === 'personal' ? 'Nuevo colaborador' : 'Sin colaborador seleccionado');
-          ['#active-colab-badge', '#laboral-colab-info', '#solicitud-colab-info'].forEach((s) => {
-            const el = q(s);
-            if (el) el.textContent = label;
-          });
-          if (activeColab) {
-            [['#pers-id', activeColab.id], ['#pers-nombre', activeColab.nombre], ['#pers-cedula', activeColab.cedula],
-             ['#pers-genero', activeColab.genero], ['#pers-nacimiento', activeColab.nacimiento],
-             ['#pers-edad', Logic().calculateAgeFromBirthdate(activeColab.nacimiento || '')],
-             ['#global-colaborador-select', activeColab.id], ['#acta-colaborador-select', activeColab.id]].forEach(([s, v]) => {
-              const el = q(s);
-              if (el) el.value = v || '';
-            });
-            if (infoLab !== undefined) {
+        const setColab = (c, lab = undefined) => {
+          colab = c?.id ? { ...c, id: Number(c.id) } : null;
+          if (!standalone) this.setState({ colabId: colab ? colab.id : null });
+          const lbl = colab ? `${colab.nombre} · ${colab.cedula}` : (mod === 'personal' ? 'Nuevo colaborador' : 'Sin colaborador seleccionado');
+          ['#active-colab-badge', '#laboral-colab-info', '#solicitud-colab-info'].forEach((s) => { const e = q(s); if (e) e.textContent = lbl; });
+          if (colab) {
+            [['#pers-id', colab.id], ['#pers-nombre', colab.nombre], ['#pers-cedula', colab.cedula], ['#pers-genero', colab.genero],
+             ['#pers-nacimiento', colab.nacimiento], ['#pers-edad', Logic().calculateAgeFromBirthdate(colab.nacimiento || '')],
+             ['#global-colaborador-select', colab.id], ['#acta-colaborador-select', colab.id]].forEach(([s, v]) => { const e = q(s); if (e) e.value = v || ''; });
+            if (lab !== undefined) {
               ['ingreso', 'cargo', 'tipo_contrato', 'agencia', 'estado', 'jefe_inmediato_id', 'gerencia', 'centro_costo', 'nombre_centro_costo', 'tipo_costo', 'empresa', 'plataforma', 'proceso', 'funcion', 'motivo_retiro'].forEach((k) => {
-                const el = q(`#form-laboral [name="${k}"]`);
-                if (el) el.value = infoLab?.[k] || (k === 'estado' ? 'ACTIVO' : '');
+                const e = q(`#form-laboral [name="${k}"]`); if (e) e.value = lab?.[k] || (k === 'estado' ? 'ACTIVO' : '');
               });
-              const jefeSearch = q('#lab-jefe-search');
-              if (jefeSearch) {
-                const j = catalogos.colaboradores.find((c) => Number(c.id) === Number(infoLab?.jefe_inmediato_id));
-                jefeSearch.value = j ? `${j.nombre} (${j.cedula})` : '';
-              }
+              const j = cat.colaboradores.find((x) => Number(x.id) === Number(lab?.jefe_inmediato_id));
+              if (q('#lab-jefe-search')) q('#lab-jefe-search').value = j ? `${j.nombre} (${j.cedula})` : '';
             }
           } else {
-            q('#form-personal')?.reset();
-            q('#form-laboral')?.reset();
+            q('#form-personal')?.reset(); q('#form-laboral')?.reset();
             if (q('#pers-id')) q('#pers-id').value = '';
             if (q('#lab-jefe-id')) q('#lab-jefe-id').value = '';
             if (q('#lab-jefe-search')) q('#lab-jefe-search').value = '';
           }
         };
 
-        const loadColab = async (id) => {
-          if (!id) return setActiveColab(null, null);
-          try {
-            const r = await Connection().getDotacionColaborador({ id });
-            setActiveColab(r.colaborador, r.info_laboral);
-            if (mod === 'acta' || tabs.find((t) => t.getAttribute('aria-selected') === 'true')?.dataset.formTab === 'panel-acta') {
-              await cargarActa(r.colaborador.id);
-            }
-          } catch (e) { RansaUI.notify('warning', e.message); }
-        };
-
-        const renderCatalogo = (filter = '') => {
+        const renderCatalogo = (f = '') => {
           const box = q('#sol-catalogo-container');
           if (!box) return;
-          const checked = new Set(Array.from(box.querySelectorAll('input:checked')).map((i) => i.value));
+          const chk = new Set(Array.from(box.querySelectorAll('input:checked')).map((i) => i.value));
           box.innerHTML = '';
-          (catalogos.tipos_dotacion || []).forEach((t) => {
-            const items = (catalogos.elementos_dotacion || []).filter((e) => Number(e.tipo_dotacion_id) === Number(t.id) && (!filter || Logic().matchesSearch(e.nombre_elemento, filter)));
+          (cat.tipos_dotacion || []).forEach((t) => {
+            const items = (cat.elementos_dotacion || []).filter((e) => Number(e.tipo_dotacion_id) === Number(t.id) && (!f || Logic().matchesSearch(e.nombre_elemento, f)));
             if (!items.length) return;
-            const fs = mk('fieldset');
+            const fs = mk('fieldset'), grid = mk('div', { className: 'choice-grid' });
             fs.appendChild(mk('legend', { className: 'form-label fw-bold mb-2' }, t.nombre_tipo));
-            const grid = mk('div', { className: 'choice-grid' });
             items.forEach((it) => {
-              const lbl = mk('label', { className: 'choice-grid__item' });
-              const cb = mk('input', { type: 'checkbox', name: 'dotacion_ids[]', value: String(it.id), checked: checked.has(String(it.id)) });
-              lbl.append(cb, mk('span', {}, it.nombre_elemento));
-              grid.appendChild(lbl);
+              const l = mk('label', { className: 'choice-grid__item' });
+              l.append(mk('input', { type: 'checkbox', name: 'dotacion_ids[]', value: String(it.id), checked: chk.has(String(it.id)) }), mk('span', {}, it.nombre_elemento));
+              grid.appendChild(l);
             });
             fs.appendChild(grid);
             box.appendChild(fs);
           });
         };
 
-        const renderActa = (acta) => {
-          if (!acta) return;
-          const c = acta.colaborador || {};
+        const renderActa = (a) => {
+          if (!a) return;
+          const c = a.colaborador || {};
           if (q('#acta-nombre')) q('#acta-nombre').textContent = c.nombre || '—';
           if (q('#acta-cedula')) q('#acta-cedula').textContent = c.cedula || '—';
-          if (q('#acta-tallas')) q('#acta-tallas').textContent = acta.tallas_resumen || 'Sin especificar';
-          if (q('#acta-fecha')) q('#acta-fecha').textContent = acta.fecha_firma || 'Pendiente de firma';
-          if (q('#acta-numero-wrap')) q('#acta-numero-wrap').hidden = !acta.numero_entrega;
-          if (q('#acta-numero-entrega')) q('#acta-numero-entrega').textContent = acta.numero_entrega || '—';
-          [['#acta-ley-list', acta.dotacion_ley], ['#acta-epp-list', acta.dotacion_epp]].forEach(([sel, arr]) => {
-            const ul = q(sel);
-            if (!ul) return;
-            ul.innerHTML = '';
-            if (!arr?.length) { ul.appendChild(mk('li', { className: 'text-muted' }, 'Sin elementos aprobados.')); return; }
+          if (q('#acta-tallas')) q('#acta-tallas').textContent = a.tallas_resumen || 'Sin especificar';
+          if (q('#acta-fecha')) q('#acta-fecha').textContent = a.fecha_firma || 'Pendiente de firma';
+          if (q('#acta-numero-wrap')) q('#acta-numero-wrap').hidden = !a.numero_entrega;
+          if (q('#acta-numero-entrega')) q('#acta-numero-entrega').textContent = a.numero_entrega || '—';
+          [['#acta-ley-list', a.dotacion_ley], ['#acta-epp-list', a.dotacion_epp]].forEach(([s, arr]) => {
+            const ul = q(s); if (!ul) return; ul.innerHTML = '';
+            if (!arr?.length) return ul.appendChild(mk('li', { className: 'text-muted' }, 'Sin elementos aprobados.'));
             arr.forEach((it) => ul.appendChild(mk('li', {}, `${it.nombre_elemento}${it.talla ? ` (Talla: ${it.talla})` : ''}${it.observaciones ? ` — ${it.observaciones}` : ''}`)));
           });
-          const fBox = q('#acta-firma-preview');
-          if (fBox) {
-            fBox.innerHTML = '';
-            fBox.appendChild(acta.firma_url ? mk('img', { src: acta.firma_url, alt: 'Firma del colaborador' }) : mk('span', { className: 'text-muted small' }, 'Pendiente de firma electrónica'));
-          }
+          const fb = q('#acta-firma-preview');
+          if (fb) { fb.innerHTML = ''; fb.appendChild(a.firma_url ? mk('img', { src: a.firma_url, alt: 'Firma' }) : mk('span', { className: 'text-muted small' }, 'Pendiente de firma electrónica')); }
         };
 
         const cargarActa = async (id) => {
-          const cid = Number(id || activeColab?.id || q('#acta-colaborador-select')?.value || 0);
+          const cid = Number(id || colab?.id || q('#acta-colaborador-select')?.value || 0);
           if (!cid) return renderActa({ colaborador: {}, tallas_resumen: '—', dotacion_ley: [], dotacion_epp: [] });
-          try { renderActa((await Connection().getActaDotacion(cid)).acta); }
-          catch (e) { RansaUI.notify('warning', e.message); }
+          try { renderActa((await Connection().getActaDotacion(cid)).acta); } catch (e) { RansaUI.notify('warning', e.message); }
         };
 
-        const resolverAprobacion = async (id, est, talla, obs, motivo, colabId) => {
-          const v = Logic().validateAprobacionDotacion({ id, estado_dotacion: est, motivo_rechazo: motivo });
+        const loadColab = async (id, quiet = false) => {
+          if (!id) return setColab(null, null);
+          try {
+            const r = await Connection().getDotacionColaborador({ id });
+            setColab(r.colaborador, r.info_laboral);
+            if (mod === 'acta' || tabs.find((t) => t.getAttribute('aria-selected') === 'true')?.dataset.formTab === 'panel-acta') await cargarActa(r.colaborador.id);
+          } catch (e) {
+            if (quiet) setColab(null, null); else RansaUI.notify('warning', e.message);
+          }
+        };
+
+        const resolverAprobacion = async (ids, items, est, obs, mot, cid) => {
+          const v = Logic().validateAprobacionDotacion({ id: items[0]?.id, estado_dotacion: est, motivo_rechazo: mot });
           if (!v.isValid) return RansaUI.notify('warning', v.errors.join(' '));
           try {
-            const r = await Connection().resolverAprobacionDotacion({ id, estado_dotacion: est, talla_asignada: talla, observaciones: obs, motivo_rechazo: motivo }, csrfToken);
-            if (est === 'Aprobado') {
-              this.setState({ colabId: Number(colabId) });
-              RansaUI.notify('success', 'Dotación aprobada. Redirigiendo a Firma y Acta...');
-              if (mod === 'aprobacion') {
-                return openModule('dot_acta.html');
-              }
-              await loadColab(colabId);
-              activateTab('panel-acta');
+            const r = await Connection().resolverAprobacionDotacion({
+              ids,
+              estado_dotacion: est,
+              tallas: Object.fromEntries(items.map((item) => [item.id, item.select.value])),
+              observaciones: obs,
+              motivo_rechazo: mot
+            }, csrf);
+            if (standalone) {
+              RansaUI.notify('success', r.message);
+              await cargarAprobaciones();
               return;
             }
-            RansaUI.notify('info', r.message);
-            await cargarAprobaciones();
+            if (est === 'Aprobado') {
+              this.setState({ colabId: Number(cid) });
+              RansaUI.notify('success', 'Dotación aprobada. Redirigiendo a Firma y Acta...');
+              if (mod === 'aprobacion') return go('dot_acta.html');
+              await loadColab(cid); activateTab('panel-acta'); return;
+            }
+            RansaUI.notify('info', r.message); await cargarAprobaciones();
           } catch (e) { RansaUI.notify('error', e.message); }
         };
 
         const cargarAprobaciones = async () => {
-          const tbody = q('#tbody-aprobaciones');
-          if (!tbody) return;
+          const tb = q('#tbody-aprobaciones');
+          if (!tb) return;
           try {
             const r = await Connection().listAprobacionesDotacion({ q: q('#aprob-search')?.value.trim() || '', estado: q('#aprob-estado-filter')?.value || 'Pendiente' });
-            tbody.innerHTML = '';
-            const rows = r.asignaciones || [];
-            const cnt = { Pendiente: 0, Aprobado: 0, Rechazado: 0 };
-            rows.forEach((x) => { if (cnt[x.estado_dotacion] !== undefined) cnt[x.estado_dotacion]++; });
-            if (q('#kpi-pendientes')) q('#kpi-pendientes').textContent = `${cnt.Pendiente} Pendientes`;
-            if (q('#kpi-aprobadas')) q('#kpi-aprobadas').textContent = `${cnt.Aprobado} Aprobadas`;
-            if (q('#kpi-rechazadas')) q('#kpi-rechazadas').textContent = `${cnt.Rechazado} Rechazadas`;
-
-            if (!rows.length) {
-              const tr = mk('tr');
-              tr.appendChild(mk('td', { colSpan: 9, className: 'text-center text-muted py-4' }, 'No hay solicitudes que coincidan.'));
-              tbody.appendChild(tr);
-              return;
+            if (r.kpis) {
+              if (q('#kpi-pendientes')) q('#kpi-pendientes').textContent = `${r.kpis.Pendiente || 0} Pendientes`;
+              if (q('#kpi-aprobadas')) q('#kpi-aprobadas').textContent = `${r.kpis.Aprobado || 0} Aprobadas`;
+              if (q('#kpi-rechazadas')) q('#kpi-rechazadas').textContent = `${r.kpis.Rechazado || 0} Rechazadas`;
             }
-            rows.forEach((row) => {
+            tb.innerHTML = '';
+            const solicitudes = r.solicitudes || [];
+            if (!solicitudes.length) { const tr = mk('tr'); tr.appendChild(mk('td', { colSpan: 8, className: 'text-center text-muted py-4' }, 'Sin resultados.')); return tb.appendChild(tr); }
+            solicitudes.forEach((solicitud) => {
               const tr = mk('tr');
-              const selTalla = mk('select', { className: 'form-select form-select-sm approval-talla-select' });
-              fillSel(selTalla, catalogos.tallas || [], 'Buscar...', row.talla_asignada || '');
-              const inObs = mk('input', { type: 'text', className: 'form-control form-control-sm approval-input', placeholder: 'Observaciones', value: row.observaciones || '' });
-              const inRec = mk('input', { type: 'text', className: 'form-control form-control-sm approval-input', placeholder: 'Rechazo', value: row.motivo_rechazo || '' });
-              const cls = row.estado_dotacion === 'Aprobado' ? 'bg-success-subtle text-success border border-success-subtle' : (row.estado_dotacion === 'Rechazado' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle');
-
-              const tdTipo = mk('td');
-              tdTipo.append(mk('div', { className: 'fw-semibold' }, row.nombre_elemento), mk('small', { className: 'text-muted' }, row.nombre_tipo));
-              const tdTalla = mk('td'); tdTalla.appendChild(selTalla);
-              const tdEst = mk('td'); tdEst.appendChild(mk('span', { className: `badge ${cls}` }, row.estado_dotacion || 'Pendiente'));
-              const tdObs = mk('td'); tdObs.appendChild(inObs);
-              const tdRec = mk('td'); tdRec.appendChild(inRec);
-
-              const tdAcc = mk('td', { className: 'text-end' });
-              const wrap = mk('div', { className: 'approval-actions' });
+              const items = [];
+              const tdItems = mk('td', { className: 'approval-items-cell' });
+              const itemList = mk('div', { className: 'approval-items-list' });
+              (solicitud.items || []).forEach((item) => {
+                const itemRow = mk('div', { className: 'approval-item' });
+                const detail = mk('div', { className: 'approval-item__detail' });
+                detail.append(mk('span', { className: 'fw-semibold' }, item.nombre_elemento), mk('small', { className: 'text-muted' }, item.nombre_tipo));
+                const select = mk('select', { className: 'form-select form-select-sm approval-talla-select', 'aria-label': `Talla para ${item.nombre_elemento}` });
+                fillSel(select, cat.tallas || [], 'Talla...', item.talla_asignada || '');
+                itemRow.append(detail, select);
+                itemList.appendChild(itemRow);
+                items.push({ id: item.id, select });
+              });
+              tdItems.append(itemList, mk('small', { className: 'approval-request-meta' }, `${items.length} elemento${items.length === 1 ? '' : 's'}${solicitud.periodo ? ` · ${solicitud.periodo}` : ''}`));
+              const cls = solicitud.estado_dotacion === 'Aprobado' ? 'bg-success-subtle text-success border border-success-subtle' : (solicitud.estado_dotacion === 'Rechazado' ? 'bg-danger-subtle text-danger border border-danger-subtle' : (solicitud.estado_dotacion === 'Mixta' ? 'bg-secondary-subtle text-secondary border border-secondary-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'));
+              const tdE = mk('td'); tdE.appendChild(mk('span', { className: `badge ${cls}` }, solicitud.estado_dotacion || 'Pendiente'));
+              const inO = mk('input', { type: 'text', className: 'form-control form-control-sm approval-input', placeholder: 'Observaciones', value: solicitud.observaciones || '' });
+              const inR = mk('input', { type: 'text', className: 'form-control form-control-sm approval-input', placeholder: 'Rechazo', value: solicitud.motivo_rechazo || '' });
+              const tdO = mk('td'); tdO.appendChild(inO);
+              const tdR = mk('td'); tdR.appendChild(inR);
+              const tdA = mk('td', { className: 'text-end' }), wrap = mk('div', { className: 'approval-actions' });
               const bRej = mk('button', { type: 'button', className: 'btn btn-danger btn-approval-icon', title: 'Rechazar', innerHTML: '<i class="fa-regular fa-circle-xmark"></i>' });
-              bRej.addEventListener('click', () => resolverAprobacion(row.id, 'Rechazado', selTalla.value, inObs.value, inRec.value, row.colaborador_id));
+              bRej.addEventListener('click', () => resolverAprobacion(solicitud.ids, items, 'Rechazado', inO.value, inR.value, solicitud.colaborador_id));
               const bOk = mk('button', { type: 'button', className: 'btn btn-success btn-sm fw-semibold', title: 'Aprobar e ir a firma', innerHTML: '<i class="fa-solid fa-check me-1"></i>Aprobar' });
-              bOk.addEventListener('click', () => resolverAprobacion(row.id, 'Aprobado', selTalla.value, inObs.value, inRec.value, row.colaborador_id));
-              wrap.append(bRej, bOk);
-              tdAcc.appendChild(wrap);
-              tr.append(mk('td', { className: 'fw-semibold' }, row.nombre), mk('td', {}, row.cedula), mk('td', {}, row.centro_costo || '—'), tdTipo, tdTalla, tdEst, tdObs, tdRec, tdAcc);
-              tbody.appendChild(tr);
+              bOk.addEventListener('click', () => resolverAprobacion(solicitud.ids, items, 'Aprobado', inO.value, inR.value, solicitud.colaborador_id));
+              wrap.append(bRej, bOk); tdA.appendChild(wrap);
+              tr.append(mk('td', { className: 'fw-semibold' }, solicitud.nombre), mk('td', {}, solicitud.cedula), mk('td', {}, solicitud.centro_costo || '—'), tdItems, tdE, tdO, tdR, tdA);
+              tb.appendChild(tr);
             });
           } catch (e) { RansaUI.notify('error', e.message); }
         };
 
-        // Canvas de Firma (base DEMO)
-        const pos = (e) => {
-          const r = canvas.getBoundingClientRect();
-          return { x: (e.clientX - r.left - canvas.clientLeft) * (canvas.width / canvas.clientWidth), y: (e.clientY - r.top - canvas.clientTop) * (canvas.height / canvas.clientHeight) };
-        };
-        const prepararCanvas = () => {
+        const prepCanvas = () => {
           if (!canvas || !ctx || !canvas.clientWidth || !canvas.clientHeight) return;
-          const s = global.devicePixelRatio || 1;
-          const w = Math.round(canvas.clientWidth * s), h = Math.round(canvas.clientHeight * s);
-          if ((canvas.width === w && canvas.height === h) || (tieneFirma && canvas.width > 0)) return;
-          canvas.width = w; canvas.height = h;
-          ctx.lineWidth = 2.5 * s; ctx.lineCap = 'round'; ctx.strokeStyle = '#111827';
+          const s = global.devicePixelRatio || 1, w = Math.round(canvas.clientWidth * s), h = Math.round(canvas.clientHeight * s);
+          if ((canvas.width === w && canvas.height === h) || (hasSig && canvas.width > 0)) return;
+          canvas.width = w; canvas.height = h; ctx.lineWidth = 2.5 * s; ctx.lineCap = 'round'; ctx.strokeStyle = '#111827';
         };
         const cargarFirmas = async () => {
-          const lista = q('#listaFirmas');
-          if (!lista) return;
+          const l = q('#listaFirmas'); if (!l) return;
           try {
             const d = await Connection().listFirmas();
-            lista.innerHTML = d.firmas.length ? '' : '<p>No hay firmas guardadas.</p>';
+            l.innerHTML = d.firmas.length ? '' : '<p>No hay firmas guardadas.</p>';
             d.firmas.forEach((f) => {
-              const art = mk('article', { className: 'firma-guardada' });
-              const p = mk('p');
+              const art = mk('article', { className: 'firma-guardada' }), p = mk('p');
               p.append(mk('strong', {}, `Firma #${f.id}`), mk('br'), document.createTextNode(`${f.tipo_mime} · ${f.creado_en}`));
               art.append(p, mk('button', { type: 'button', className: 'firma-btn', textContent: 'Usar / Verificar', dataset: { id: String(f.id) } }));
-              lista.appendChild(art);
+              l.appendChild(art);
             });
-          } catch (e) { lista.textContent = e.message; }
+          } catch (e) { l.textContent = e.message; }
         };
-        const guardarCanvas = async () => {
-          if (!tieneFirma) throw new Error('Primero dibuja una firma.');
+        const saveCanvas = async () => {
+          if (!hasSig) throw new Error('Primero dibuja una firma.');
           const d = await Connection().saveFirma(canvas.toDataURL('image/png'));
-          firmaId = d.id;
+          sigId = d.id;
           if (q('#idFirmaGuardada')) q('#idFirmaGuardada').value = String(d.id);
           if (q('#imagenFirmaGuardada')) q('#imagenFirmaGuardada').src = Connection().getFirmaUrl(d.id);
           if (q('#firmaFormulario')) q('#firmaFormulario').hidden = false;
-          msgFirma(d.mensaje, '#16a34a');
-          await cargarFirmas();
-          return d.id;
+          msgSig(d.mensaje, '#16a34a'); await cargarFirmas(); return d.id;
         };
 
         if (canvas && ctx) {
-          canvas.onpointerdown = (e) => { e.preventDefault(); prepararCanvas(); dibujando = true; tieneFirma = true; firmaId = null; canvas.setPointerCapture(e.pointerId); const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
-          canvas.onpointermove = (e) => { if (!dibujando) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
-          canvas.onpointerup = canvas.onpointercancel = () => { if (dibujando) { dibujando = false; ctx.closePath(); } };
+          const p = (e) => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left - canvas.clientLeft) * (canvas.width / canvas.clientWidth), y: (e.clientY - r.top - canvas.clientTop) * (canvas.height / canvas.clientHeight) }; };
+          canvas.onpointerdown = (e) => { e.preventDefault(); prepCanvas(); draw = true; hasSig = true; sigId = null; canvas.setPointerCapture(e.pointerId); const pt = p(e); ctx.beginPath(); ctx.moveTo(pt.x, pt.y); };
+          canvas.onpointermove = (e) => { if (!draw) return; const pt = p(e); ctx.lineTo(pt.x, pt.y); ctx.stroke(); };
+          canvas.onpointerup = canvas.onpointercancel = () => { if (draw) { draw = false; ctx.closePath(); } };
         }
 
-        q('#guardar')?.addEventListener('click', async () => { try { await guardarCanvas(); } catch (e) { msgFirma(e.message, '#dc2626'); } });
-        q('#limpiar')?.addEventListener('click', () => { ctx?.clearRect(0, 0, canvas.width, canvas.height); tieneFirma = false; firmaId = null; if (q('#firmaFormulario')) q('#firmaFormulario').hidden = true; msgFirma(''); });
-        q('#descargar')?.addEventListener('click', () => { if (!firmaId) return msgFirma('Guarda la firma primero.', '#dc2626'); mk('a', { href: Connection().getFirmaUrl(firmaId), download: `firma-${firmaId}.png` }).click(); });
+        q('#guardar')?.addEventListener('click', async () => { try { await saveCanvas(); } catch (e) { msgSig(e.message, '#dc2626'); } });
+        q('#limpiar')?.addEventListener('click', () => { ctx?.clearRect(0, 0, canvas.width, canvas.height); hasSig = false; sigId = null; if (q('#firmaFormulario')) q('#firmaFormulario').hidden = true; msgSig(''); });
+        q('#descargar')?.addEventListener('click', () => { if (!sigId) return msgSig('Guarda la firma primero.', '#dc2626'); mk('a', { href: Connection().getFirmaUrl(sigId), download: `firma-${sigId}.png` }).click(); });
         q('#actualizarFirmas')?.addEventListener('click', cargarFirmas);
         q('#listaFirmas')?.addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-id]');
-          if (!btn) return;
-          firmaId = Number(btn.dataset.id);
-          if (q('#idFirmaGuardada')) q('#idFirmaGuardada').value = String(firmaId);
-          if (q('#imagenFirmaGuardada')) q('#imagenFirmaGuardada').src = Connection().getFirmaUrl(firmaId);
+          const b = e.target.closest('[data-id]'); if (!b) return;
+          sigId = Number(b.dataset.id);
+          if (q('#idFirmaGuardada')) q('#idFirmaGuardada').value = String(sigId);
+          if (q('#imagenFirmaGuardada')) q('#imagenFirmaGuardada').src = Connection().getFirmaUrl(sigId);
           if (q('#firmaFormulario')) q('#firmaFormulario').hidden = false;
-          const ver = q('#verificacionFirma');
-          if (ver) { ver.hidden = false; ver.innerHTML = ''; ver.append(mk('strong', {}, `Firma #${firmaId}`), mk('br'), mk('img', { src: Connection().getFirmaUrl(firmaId), alt: 'Firma' })); }
-          msgFirma(`Firma #${firmaId} seleccionada.`, '#16a34a');
+          const v = q('#verificacionFirma'); if (v) { v.hidden = false; v.innerHTML = ''; v.append(mk('strong', {}, `Firma #${sigId}`), mk('br'), mk('img', { src: Connection().getFirmaUrl(sigId), alt: 'Firma' })); }
+          msgSig(`Firma #${sigId} seleccionada.`, '#16a34a');
         });
         q('#btn-firmar-acta')?.addEventListener('click', async () => {
-          const cid = Number(activeColab?.id || q('#acta-colaborador-select')?.value || 0);
+          const cid = Number(colab?.id || q('#acta-colaborador-select')?.value || 0);
           if (!cid) return RansaUI.notify('warning', 'Selecciona un colaborador.');
           try {
-            const fid = firmaId || Number(q('#idFirmaGuardada')?.value || 0) || await guardarCanvas();
-            const r = await Connection().firmarActaDotacion({ colaborador_id: cid, firma_id: fid }, csrfToken);
-            renderActa(r.acta);
-            RansaUI.notify('success', r.message);
-            setBanner('success', r.message);
-          } catch (e) { msgFirma(e.message, '#dc2626'); RansaUI.notify('warning', e.message); }
+            const fid = sigId || Number(q('#idFirmaGuardada')?.value || 0) || await saveCanvas();
+            const r = await Connection().firmarActaDotacion({ colaborador_id: cid, firma_id: fid }, csrf);
+            renderActa(r.acta); RansaUI.notify('success', r.message); banner('success', r.message);
+          } catch (e) { msgSig(e.message, '#dc2626'); RansaUI.notify('warning', e.message); }
         });
 
         const activateTab = (id) => {
           tabs.forEach((t) => { const s = t.dataset.formTab === id; t.setAttribute('aria-selected', String(s)); t.tabIndex = s ? 0 : -1; });
           panels.forEach((p) => { p.hidden = p.id !== id; });
           if (id === 'panel-aprobacion') cargarAprobaciones();
-          if (id === 'panel-acta') { prepararCanvas(); cargarActa(); }
+          if (id === 'panel-acta') { prepCanvas(); cargarActa(); }
         };
         if (tabs.length) activateTab('panel-personal');
 
-        // Buscador de colaboradores (sin lista desplegable)
-        const picker = q('[data-colab-picker]');
-        const pickerInput = picker?.querySelector('[data-picker-input]');
-        const pickerResults = picker?.querySelector('[data-picker-results]');
-        pickerInput?.addEventListener('input', () => renderPickerList(pickerResults, pickerInput.value.trim(), (c) => { pickerInput.value = `${c.nombre} — ${c.cedula}`; loadColab(c.id); }));
-        pickerInput?.addEventListener('focus', () => { if (catalogos.colaboradores.length) renderPickerList(pickerResults, pickerInput.value.trim(), (c) => { pickerInput.value = `${c.nombre} — ${c.cedula}`; loadColab(c.id); }); });
-        picker?.querySelector('[data-picker-clear]')?.addEventListener('click', () => { if (pickerInput) pickerInput.value = ''; if (pickerResults) pickerResults.hidden = true; setActiveColab(null, null); setBanner('', ''); });
+        const picker = q('[data-colab-picker]'), pIn = picker?.querySelector('[data-picker-input]'), pRes = picker?.querySelector('[data-picker-results]');
+        pIn?.addEventListener('input', () => showMatches(pRes, pIn.value.trim(), (c) => { pIn.value = `${c.nombre} — ${c.cedula}`; loadColab(c.id); }));
+        pIn?.addEventListener('focus', () => { if (cat.colaboradores.length) showMatches(pRes, pIn.value.trim(), (c) => { pIn.value = `${c.nombre} — ${c.cedula}`; loadColab(c.id); }); });
+        picker?.querySelector('[data-picker-clear]')?.addEventListener('click', () => { if (pIn) pIn.value = ''; if (pRes) pRes.hidden = true; setColab(null, null); banner('', ''); });
 
-        // Buscador Jefe Inmediato (sin lista desplegable)
-        const jefeInput = q('#lab-jefe-search');
-        const jefeResults = q('#lab-jefe-results');
-        jefeInput?.addEventListener('input', () => {
-          if (!jefeInput.value.trim() && q('#lab-jefe-id')) q('#lab-jefe-id').value = '';
-          renderPickerList(jefeResults, jefeInput.value.trim(), (c) => {
-            if (q('#lab-jefe-id')) q('#lab-jefe-id').value = String(c.id);
-            jefeInput.value = `${c.nombre} (${c.cedula})`;
-          }, activeColab?.id || 0);
-        });
-        jefeInput?.addEventListener('focus', () => {
-          if (catalogos.colaboradores.length) renderPickerList(jefeResults, jefeInput.value.trim(), (c) => {
-            if (q('#lab-jefe-id')) q('#lab-jefe-id').value = String(c.id);
-            jefeInput.value = `${c.nombre} (${c.cedula})`;
-          }, activeColab?.id || 0);
-        });
+        const jIn = q('#lab-jefe-search'), jRes = q('#lab-jefe-results');
+        jIn?.addEventListener('input', () => { if (!jIn.value.trim() && q('#lab-jefe-id')) q('#lab-jefe-id').value = ''; showMatches(jRes, jIn.value.trim(), (c) => { if (q('#lab-jefe-id')) q('#lab-jefe-id').value = String(c.id); jIn.value = `${c.nombre} (${c.cedula})`; }, colab?.id || 0); });
+        jIn?.addEventListener('focus', () => { if (cat.colaboradores.length) showMatches(jRes, jIn.value.trim(), (c) => { if (q('#lab-jefe-id')) q('#lab-jefe-id').value = String(c.id); jIn.value = `${c.nombre} (${c.cedula})`; }, colab?.id || 0); });
 
         root.addEventListener('click', (e) => {
           const t = e.target.closest('[data-form-tab], [data-go-tab]');
           if (t) activateTab(t.dataset.formTab || t.dataset.goTab);
-          if (picker && !picker.contains(e.target) && pickerResults) pickerResults.hidden = true;
-          if (jefeInput && !jefeInput.parentElement.contains(e.target) && jefeResults) jefeResults.hidden = true;
+          if (picker && !picker.contains(e.target) && pRes) pRes.hidden = true;
+          if (jIn && !jIn.parentElement.contains(e.target) && jRes) jRes.hidden = true;
         });
 
         q('#btn-imprimir-acta')?.addEventListener('click', () => global.print());
-        q('#btn-volver-aprobacion')?.addEventListener('click', () => openModule('dot_aprobacion.html'));
+        q('#btn-volver-aprobacion')?.addEventListener('click', () => go('dot_aprobacion.html'));
         q('#acta-colaborador-select')?.addEventListener('change', (e) => cargarActa(e.target.value));
         q('#btn-cargar-acta')?.addEventListener('click', () => cargarActa());
         q('#pers-nacimiento')?.addEventListener('change', (e) => { if (q('#pers-edad')) q('#pers-edad').value = Logic().calculateAgeFromBirthdate(e.target.value); });
-        q('#btn-limpiar-personal')?.addEventListener('click', () => { setActiveColab(null, null); setBanner('', ''); });
-        q('#btn-nuevo-colaborador')?.addEventListener('click', () => { setActiveColab(null, null); setBanner('', ''); activateTab('panel-personal'); q('#pers-nombre')?.focus(); });
+        q('#btn-limpiar-personal')?.addEventListener('click', () => { setColab(null, null); banner('', ''); });
 
         q('#form-personal')?.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const p = Object.fromEntries(new FormData(e.currentTarget).entries());
-          const v = Logic().validatePersonalDotacion(p);
+          const p = Object.fromEntries(new FormData(e.currentTarget).entries()), v = Logic().validatePersonalDotacion(p);
           if (!v.isValid) return RansaUI.notify('warning', v.errors.join(' '));
           try {
-            const r = await Connection().savePersonalDotacion(p, csrfToken);
-            const idx = catalogos.colaboradores.findIndex((c) => Number(c.id) === Number(r.colaborador.id));
-            if (idx >= 0) catalogos.colaboradores[idx] = r.colaborador; else catalogos.colaboradores.unshift(r.colaborador);
-            syncColabPickers();
-            setActiveColab(r.colaborador);
-            RansaUI.notify('success', `${r.message} Recuerda asignar su información laboral y entregar su dotación.`);
-            setBanner('success', `${r.message} Notificación: continúa para asignar información laboral o entregar dotación.`, [
-              ['Ir a Info. Laboral →', 'dot_laboral.html', 'btn-sm btn-outline-primary'],
-              ['Entregar Dotación →', 'dot_solicitud.html', 'btn-sm btn-primary']
-            ]);
+            const r = await Connection().savePersonalDotacion(p, csrf);
+            const idx = cat.colaboradores.findIndex((c) => Number(c.id) === Number(r.colaborador.id));
+            if (idx >= 0) cat.colaboradores[idx] = r.colaborador; else cat.colaboradores.unshift(r.colaborador);
+            setColab(r.colaborador);
+            RansaUI.notify('success', `${r.message} Notificación: listo para entregar dotación.`);
+            banner('success', `${r.message} Notificación para entregar dotación:`, [['Ir a Info. Laboral →', 'dot_laboral.html', 'btn-sm btn-outline-primary'], ['Entregar Dotación →', 'dot_solicitud.html', 'btn-sm btn-primary']]);
             if (tabs.length) activateTab('panel-laboral');
-          } catch (err) { setBanner('danger', err.message); }
+          } catch (err) { banner('danger', err.message); }
         });
 
         q('#form-laboral')?.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const p = { ...Object.fromEntries(new FormData(e.currentTarget).entries()), colaborador_id: activeColab?.id || 0 };
-          const v = Logic().validateInfoLaboral(p);
+          const p = { ...Object.fromEntries(new FormData(e.currentTarget).entries()), colaborador_id: colab?.id || 0 }, v = Logic().validateInfoLaboral(p);
           if (!v.isValid) { if (tabs.length) activateTab('panel-personal'); return RansaUI.notify('warning', v.errors.join(' ')); }
           try {
-            const r = await Connection().saveLaboralDotacion(p, csrfToken);
-            RansaUI.notify('success', `${r.message} Ya puedes registrar la dotación que necesita.`);
-            setBanner('success', `${r.message} Continúa con la solicitud de dotación:`, [['Ir a Necesidad de Dotación →', 'dot_solicitud.html']]);
+            const r = await Connection().saveLaboralDotacion(p, csrf);
+            RansaUI.notify('success', `${r.message} Continúa con la dotación que necesita.`);
+            banner('success', `${r.message} Continúa con la solicitud:`, [['Ir a Necesidad de Dotación →', 'dot_solicitud.html']]);
             if (tabs.length) activateTab('panel-solicitud');
-          } catch (err) { setBanner('danger', err.message); }
+          } catch (err) { banner('danger', err.message); }
         });
 
         q('#sol-filtro-elemento')?.addEventListener('input', (e) => renderCatalogo(e.target.value));
         q('#form-solicitud')?.addEventListener('submit', async (e) => {
           e.preventDefault();
           const boxes = Array.from(e.currentTarget.querySelectorAll('input[name="dotacion_ids[]"]:checked'));
-          const talla = q('#sol-talla-default')?.value || '';
-          const obs = q('#sol-observaciones')?.value.trim() || '';
-          const p = { colaborador_id: activeColab?.id || 0, vigencia_id: Number(q('#sol-vigencia')?.value || 0), observaciones: obs, items: boxes.map((b) => ({ dotacion_id: Number(b.value), talla_asignada: talla, observaciones: obs })) };
+          const talla = q('#sol-talla-default')?.value || '', obs = q('#sol-observaciones')?.value.trim() || '';
+          const p = { colaborador_id: colab?.id || 0, vigencia_id: Number(q('#sol-vigencia')?.value || 0), observaciones: obs, items: boxes.map((b) => ({ dotacion_id: Number(b.value), talla_asignada: talla, observaciones: obs })) };
           const v = Logic().validateSolicitudDotacion(p);
           if (!v.isValid) return RansaUI.notify('warning', v.errors.join(' '));
           try {
-            const r = await Connection().saveSolicitudDotacion(p, csrfToken);
-            boxes.forEach((b) => { b.checked = false; });
-            if (q('#sol-observaciones')) q('#sol-observaciones').value = '';
-            if (activeColab) this.setState({ aprobQuery: activeColab.cedula });
-            RansaUI.notify('success', `${r.message} Notificado para aprobación de dotación.`);
-            setBanner('success', `${r.message} Notificación: solicitud lista para aprobación y entrega.`, [['Ir a Aprobar Dotación →', 'dot_aprobacion.html']]);
-            if (tabs.length) {
-              if (q('#aprob-search') && activeColab) q('#aprob-search').value = activeColab.cedula;
-              if (q('#aprob-estado-filter')) q('#aprob-estado-filter').value = 'Pendiente';
-              activateTab('panel-aprobacion');
-            }
-          } catch (err) { setBanner('danger', err.message); }
+            const r = await Connection().saveSolicitudDotacion(p, csrf);
+            boxes.forEach((b) => { b.checked = false; }); if (q('#sol-observaciones')) q('#sol-observaciones').value = '';
+            if (colab && !standalone) this.setState({ aprobQuery: colab.cedula });
+            RansaUI.notify('success', `${r.message} Notificación: solicitud enviada para aprobación.`);
+            banner('success', `${r.message} Notificación: solicitud lista para aprobación:`, [['Ir a Aprobar Dotación →', 'dot_aprobacion.html']]);
+            if (tabs.length) { if (q('#aprob-search') && colab) q('#aprob-search').value = colab.cedula; activateTab('panel-aprobacion'); }
+          } catch (err) { banner('danger', err.message); }
         });
 
         let timer = null;
@@ -733,36 +635,29 @@
         q('#btn-refresh-aprobaciones')?.addEventListener('click', cargarAprobaciones);
 
         Connection().getDotacionBootstrap().then(async (r) => {
-          csrfToken = r.csrf_token || '';
-          catalogos = r.catalogos || catalogos;
-          fillSel(q('#pers-genero'), catalogos.generos || ['FEMENINO', 'MASCULINO'], 'Seleccionar...');
-          fillSel(q('#lab-tipo-contrato'), catalogos.tipos_contrato || [], 'Buscar elementos...');
-          fillSel(q('#lab-agencia'), catalogos.agencias || [], 'Buscar elementos...');
-          fillSel(q('#lab-estado'), catalogos.estados || ['ACTIVO', 'RETIRADO'], null, 'ACTIVO');
-          fillSel(q('#lab-empresa'), catalogos.empresas || [], 'Seleccionar...');
-          fillSel(q('#lab-plataforma'), catalogos.plataformas || [], 'Seleccionar...');
-          [['dl-cargos', 'cargos'], ['dl-gerencias', 'gerencias'], ['dl-centros-costo', 'centros_costo'], ['dl-nombres-centro-costo', 'nombres_centro_costo'], ['dl-tipos-costo', 'tipos_costo'], ['dl-procesos', 'procesos']].forEach(([id, k]) => fillDl(id, catalogos[k] || []));
-          fillSel(q('#sol-vigencia'), (catalogos.vigencias || []).map((v) => ({ value: v.id, label: `${v.periodo} (${v.estado_vigencia})` })), null);
-          fillSel(q('#sol-talla-default'), catalogos.tallas || [], 'Definir en aprobación...');
-          syncColabPickers();
+          csrf = r.csrf_token || ''; cat = r.catalogos || cat;
+          fillSel(q('#pers-genero'), cat.generos || ['FEMENINO', 'MASCULINO'], 'Seleccionar...');
+          fillSel(q('#lab-tipo-contrato'), cat.tipos_contrato || [], 'Seleccionar...');
+          fillSel(q('#lab-agencia'), cat.agencias || [], 'Seleccionar...');
+          fillSel(q('#lab-estado'), cat.estados || ['ACTIVO', 'RETIRADO'], null, 'ACTIVO');
+          fillSel(q('#lab-empresa'), cat.empresas || [], 'Seleccionar...');
+          fillSel(q('#lab-plataforma'), cat.plataformas || [], 'Seleccionar...');
+          [['dl-cargos', 'cargos'], ['dl-gerencias', 'gerencias'], ['dl-centros-costo', 'centros_costo'], ['dl-nombres-centro-costo', 'nombres_centro_costo'], ['dl-tipos-costo', 'tipos_costo'], ['dl-procesos', 'procesos']].forEach(([id, k]) => {
+            const dl = q(`#${id}`); if (dl) { dl.innerHTML = ''; (cat[k] || []).forEach((v) => dl.appendChild(mk('option', { value: String(v) }))); }
+          });
+          fillSel(q('#sol-vigencia'), (cat.vigencias || []).map((v) => ({ value: v.id, label: `${v.periodo} (${v.estado_vigencia})` })), null);
+          fillSel(q('#sol-talla-default'), cat.tallas || [], 'Definir en aprobación...');
           renderCatalogo();
 
-          const st = this.getState();
-          if (st.colabId && mod !== 'aprobacion') {
-            await loadColab(st.colabId);
-          }
+          const st = standalone ? {} : this.getState();
+          if (!standalone && st.colabId && mod !== 'aprobacion') await loadColab(st.colabId, true);
+          else if (mod === 'acta') { prepCanvas(); await cargarActa(); }
           if (mod === 'aprobacion') {
-            if (st.aprobQuery && q('#aprob-search')) {
-              q('#aprob-search').value = st.aprobQuery;
-              this.setState({ aprobQuery: '' });
-            }
+            if (st.aprobQuery && q('#aprob-search')) { q('#aprob-search').value = st.aprobQuery; this.setState({ aprobQuery: '' }); }
             await cargarAprobaciones();
           }
-          if (mod === 'acta') {
-            prepararCanvas();
-            await cargarActa();
-          }
-        }).catch((e) => setBanner('danger', e.message));
+          if (mod === 'acta') prepCanvas();
+        }).catch((e) => banner('danger', e.message));
 
         if (mod === 'acta' || tabs.length) cargarFirmas();
       }

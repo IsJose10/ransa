@@ -125,7 +125,7 @@ if (isset($_GET['fragment']) && $_GET['fragment'] === 'sidebar') {
                 <button class="sidebar-toggle js-sidebar-toggle" type="button" aria-label="Abrir o cerrar el menú" aria-expanded="false" aria-controls="main-sidebar"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
                 <form class="form-header ransa-search-form tw-flex tw-items-center tw-w-full tw-min-w-0" role="search">
                   <i class="fa-solid fa-magnifying-glass form-header__icon" aria-hidden="true"></i>
-                  <input class="au-input au-input--xl" type="search" name="search" placeholder="Buscar roles o módulos…" aria-label="Buscar roles o módulos" autocomplete="off">
+                  <input class="au-input au-input--xl" type="search" name="search" placeholder="Buscar roles principales…" aria-label="Buscar roles principales" autocomplete="off">
                   <kbd class="form-header__hint" aria-hidden="true">Ctrl+K</kbd>
                 </form>
                 <div class="header-button tw-flex tw-items-center tw-justify-end">
@@ -191,10 +191,10 @@ if (isset($_GET['fragment']) && $_GET['fragment'] === 'sidebar') {
     <script src="js/modern-plugins.js"></script>
 
     <!-- Arquitectura de Capas JS (Conexión, Lógica y Front/UI) -->
-    <script src="js/layers/connection.js"></script>
-    <script src="js/layers/logic.js"></script>
-    <script src="js/layers/ui.js"></script>
-    <script src="js/layers/legacy-bridges.js"></script>
-    <script src="js/layers/response-ui.js"></script>
+    <script src="js/layers/connection.js?v=<?php echo filemtime(__DIR__ . '/js/layers/connection.js'); ?>"></script>
+    <script src="js/layers/logic.js?v=<?php echo filemtime(__DIR__ . '/js/layers/logic.js'); ?>"></script>
+    <script src="js/layers/ui.js?v=<?php echo filemtime(__DIR__ . '/js/layers/ui.js'); ?>"></script>
+    <script src="js/layers/legacy-bridges.js?v=<?php echo filemtime(__DIR__ . '/js/layers/legacy-bridges.js'); ?>"></script>
+    <script src="js/layers/response-ui.js?v=<?php echo filemtime(__DIR__ . '/js/layers/response-ui.js'); ?>"></script>
   </body>
 </html>

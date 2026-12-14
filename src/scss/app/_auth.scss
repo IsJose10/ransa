@@ -10,6 +10,45 @@ body.app.auth-page {
     justify-content: center;
     padding: 24px 16px;
 }
+body.app.auth-page.login-page {
+    position: relative;
+    isolation: isolate;
+    overflow-x: hidden;
+    background: #fff;
+    justify-content: center;
+}
+body.app.auth-page.login-page::before {
+    content: '';
+    position: fixed;
+    z-index: 0;
+    top: 50%;
+    left: clamp(16px, 5vw, 80px);
+    width: min(30vw, 460px);
+    height: min(68vh, 620px);
+    transform: translateY(-50%);
+    background: url('../images/brand/siac-login-mascot.png') center / contain no-repeat;
+    pointer-events: none;
+}
+body.app.auth-page.login-page::after {
+    content: 'SIAC';
+    position: fixed;
+    z-index: 0;
+    top: 18px;
+    right: clamp(18px, 3vw, 48px);
+    color: #008b43;
+    font-family: var(--m-font);
+    font-size: clamp(18px, 2vw, 26px);
+    font-weight: 800;
+    line-height: 1;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+    pointer-events: none;
+}
+body.app.auth-page.login-page .login-wrap {
+    width: 100%;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+}
 body.app.auth-page .page-wrapper,
 body.app.auth-page .page-content--bge5,
 body.app.auth-page .container {
@@ -31,6 +70,9 @@ body.app.auth-page .login-content {
     border-radius: 12px;
     box-shadow: 0 12px 32px rgba(18, 59, 39, 0.08);
     padding: 30px;
+}
+body.app.auth-page.login-page .login-content {
+    width: 100%;
 }
 body.app.auth-page .auth-brand-wrapper {
     display: grid;
@@ -340,4 +382,24 @@ body.app.auth-page .login-logo {
     display: none;
 }
 
+@media (max-width: 767.98px) {
+    body.app.auth-page.login-page::before {
+        top: 12px;
+        left: 12px;
+        width: min(38vw, 180px);
+        height: min(27vh, 220px);
+        transform: none;
+    }
+
+    body.app.auth-page.login-page::after {
+        top: 18px;
+        right: 18px;
+        font-size: 18px;
+    }
+
+    body.app.auth-page.login-page .login-content {
+        max-width: 440px;
+        padding: 24px;
+    }
+}
 
