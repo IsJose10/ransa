@@ -34,6 +34,23 @@ WHERE NOT EXISTS (
   SELECT 1 FROM `dot_vigencias` WHERE `periodo` = '2026 - Vigencia Actual'
 );
 
+-- 3.1 Vigencias de dotación para 2026 y 2027
+INSERT INTO `dot_vigencias` (`periodo`, `vigencia_inicio`, `vigencia_fin`, `estado_vigencia`)
+SELECT nuevas.`periodo`, nuevas.`vigencia_inicio`, nuevas.`vigencia_fin`, nuevas.`estado_vigencia`
+FROM (
+  SELECT '2027 - Dotación de Ley 1' AS `periodo`, '2027-01-01' AS `vigencia_inicio`, '2027-12-31' AS `vigencia_fin`, 'Activa' AS `estado_vigencia`
+  UNION ALL SELECT '2027 - Dotación de Ley 2', '2027-01-01', '2027-12-31', 'Activa'
+  UNION ALL SELECT '2027 - Dotación de Ley 3', '2027-01-01', '2027-12-31', 'Activa'
+  UNION ALL SELECT '2027 - Ingreso', '2027-01-01', '2027-12-31', 'Activa'
+  UNION ALL SELECT '2027 - Cambio', '2027-01-01', '2027-12-31', 'Activa'
+  UNION ALL SELECT '2026 - Dotación de Ley 3', '2026-01-01', '2026-12-31', 'Activa'
+  UNION ALL SELECT '2026 - Ingreso', '2026-01-01', '2026-12-31', 'Activa'
+  UNION ALL SELECT '2026 - Cambio', '2026-01-01', '2026-12-31', 'Activa'
+) AS nuevas
+WHERE NOT EXISTS (
+  SELECT 1 FROM `dot_vigencias` existentes WHERE existentes.`periodo` = nuevas.`periodo`
+);
+
 -- 4. Catálogo de elementos de dotación (dot_dotacion)
 SET @tipo_ley_id = (SELECT `id` FROM `dot_tipo_dotacion` WHERE `nombre_tipo` = 'Dotación de Ley' LIMIT 1);
 SET @tipo_epp_id = (SELECT `id` FROM `dot_tipo_dotacion` WHERE `nombre_tipo` = 'Dotación EPP' LIMIT 1);

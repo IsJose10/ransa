@@ -70,7 +70,7 @@ if (isset($_GET['fragment']) && $_GET['fragment'] === 'sidebar') {
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"/>
     <meta name="generator" content="CoolAdmin 3.5.0"/>
     <meta name="description" content="Sales pipeline dashboard with deals funnel, top reps, and source attribution."/>
-    <title>Aplicaciones Ransa</title>
+    <title>SIAC | Aplicaciones</title>
     <meta property="og:type" content="website"/>
     <meta property="og:title" content="Sales pipeline | CoolAdmin Bootstrap 5 Admin Dashboard"/>
     <meta property="og:description" content="Sales pipeline dashboard with deals funnel, top reps, and source attribution."/>
@@ -97,7 +97,7 @@ if (isset($_GET['fragment']) && $_GET['fragment'] === 'sidebar') {
       <header class="header-mobile d-block d-lg-none">
         <div class="header-mobile__bar">
           <div class="container-fluid">
-            <div class="header-mobile-inner"><a class="logo" href="contexto.php" aria-label="Ransa inicio"><img src="images/brand/ransa-mark.png" alt="Ransa"></a>
+            <div class="header-mobile-inner"><a class="logo siac-brand" href="contexto.php" aria-label="SIAC inicio"><span class="logo-mark" aria-hidden="true">S</span><span class="logo-copy"><span class="logo-text">SIAC</span><span class="logo-subtitle">Sistema Integral de Aplicaciones de Colombia</span></span></a>
               <button class="hamburger hamburger--slider" type="button" aria-label="Toggle navigation"><span class="hamburger-box"><span class="hamburger-inner"></span></span></button>
             </div>
           </div>
@@ -108,7 +108,7 @@ if (isset($_GET['fragment']) && $_GET['fragment'] === 'sidebar') {
       </header>
 	  
       <aside class="menu-sidebar" id="main-sidebar">
-        <div class="logo"><a class="logo-link" href="contexto.php" aria-label="Ransa inicio"><img class="logo-mark" src="images/brand/ransa-mark.png" alt="" aria-hidden="true"><span class="logo-text">Ransa</span></a>
+        <div class="logo"><a class="logo-link siac-brand" href="contexto.php" aria-label="SIAC inicio"><span class="logo-mark" aria-hidden="true">S</span><span class="logo-copy"><span class="logo-text">SIAC</span><span class="logo-subtitle">Sistema Integral de Aplicaciones de Colombia</span></span></a>
           <button class="sidebar-close js-sidebar-toggle" type="button" aria-label="Close navigation"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
         <div class="menu-sidebar__content js-scrollbar1">
@@ -173,7 +173,7 @@ if (isset($_GET['fragment']) && $_GET['fragment'] === 'sidebar') {
 				<div class="row ransa-workspace-footer">
 					<div class="col-md-12">
 						<div class="copyright">
-							<p>Copyright © 2026 Ransa <a href="https://www.ransa.biz" rel="nofollow" target="_blank">Ransa</a>.</p>
+							<p>Copyright © 2026 SIAC.</p>
 						</div>
 					</div>
 				</div>

@@ -68,12 +68,16 @@ try {
                 'gerencias' => colList($dbmy, 'SELECT DISTINCT gerencia FROM dot_areas_departamentos WHERE gerencia IS NOT NULL'),
                 'procesos' => colList($dbmy, 'SELECT DISTINCT proceso FROM dot_areas_departamentos WHERE proceso IS NOT NULL'),
                 'centros_costo' => colList($dbmy, 'SELECT DISTINCT centro_costo FROM dot_areas_departamentos WHERE centro_costo IS NOT NULL'),
+                'centros_costo_detalle' => rows($dbmy, "SELECT DISTINCT centro_costo, nombre_centro_costo, tipo_costo FROM dot_areas_departamentos WHERE centro_costo IS NOT NULL AND TRIM(centro_costo) <> '' ORDER BY centro_costo"),
                 'nombres_centro_costo' => colList($dbmy, 'SELECT DISTINCT nombre_centro_costo FROM dot_areas_departamentos WHERE nombre_centro_costo IS NOT NULL'),
                 'tipos_costo' => colList($dbmy, 'SELECT DISTINCT tipo_costo FROM dot_areas_departamentos WHERE tipo_costo IS NOT NULL'),
                 'empresas' => colList($dbmy, 'SELECT DISTINCT empresa FROM dot_info_laboral WHERE empresa IS NOT NULL', ['RANSA', 'CARGO', 'WCARGO']),
                 'agencias' => colList($dbmy, 'SELECT DISTINCT agencia FROM dot_info_laboral WHERE agencia IS NOT NULL'),
                 'plataformas' => colList($dbmy, 'SELECT DISTINCT plataforma FROM dot_info_laboral WHERE plataforma IS NOT NULL', ['FRIO', 'SECO']),
-                'tipos_contrato' => colList($dbmy, 'SELECT DISTINCT tipo_contrato FROM dot_info_laboral WHERE tipo_contrato IS NOT NULL', ['DIRECTO', 'ADECCO', 'JOB & TALENT']),
+                'tipos_contrato' => [
+                    ['value' => 'TEMPORAL', 'label' => 'Temporal'],
+                    ['value' => 'DIRECTO', 'label' => 'Directo'],
+                ],
                 'estados' => colList($dbmy, 'SELECT DISTINCT estado FROM dot_info_laboral WHERE estado IS NOT NULL', ['ACTIVO', 'RETIRADO']),
                 'tipos_dotacion' => rows($dbmy, 'SELECT id, nombre_tipo FROM dot_tipo_dotacion ORDER BY id'),
                 'elementos_dotacion' => rows($dbmy, 'SELECT d.id, d.tipo_dotacion_id, t.nombre_tipo, d.nombre_elemento FROM dot_dotacion d JOIN dot_tipo_dotacion t ON t.id=d.tipo_dotacion_id ORDER BY t.id, d.nombre_elemento'),
@@ -173,10 +177,15 @@ try {
         if ($cid <= 0 || q($dbmy, 'SELECT id FROM dot_colaboradores WHERE id=?', [$cid])->EOF) fail(422, 'Selecciona un colaborador válido.');
         $av = [txt($p, 'gerencia', 100), txt($p, 'proceso', 100), txt($p, 'cargo', 100), txt($p, 'funcion', 500), txt($p, 'centro_costo', 50), txt($p, 'nombre_centro_costo', 150), txt($p, 'tipo_costo', 50)];
         $jefe = !empty($p['jefe_inmediato_id']) && (int)$p['jefe_inmediato_id'] !== $cid ? (int)$p['jefe_inmediato_id'] : null;
+        $tipoContrato = txt($p, 'tipo_contrato', 80);
+        if ($tipoContrato !== null) {
+            $tipoContrato = strtoupper($tipoContrato);
+            if (!in_array($tipoContrato, ['TEMPORAL', 'DIRECTO'], true)) fail(422, 'El tipo de contrato debe ser Temporal o Directo.');
+        }
         $dbmy->StartTrans();
         $aRs = q($dbmy, "SELECT id FROM dot_areas_departamentos WHERE COALESCE(gerencia,'')=COALESCE(?,'') AND COALESCE(proceso,'')=COALESCE(?,'') AND COALESCE(cargo,'')=COALESCE(?,'') AND COALESCE(funcion,'')=COALESCE(?,'') AND COALESCE(centro_costo,'')=COALESCE(?,'') AND COALESCE(nombre_centro_costo,'')=COALESCE(?,'') AND COALESCE(tipo_costo,'')=COALESCE(?,'') LIMIT 1", $av);
         $areaId = $aRs->EOF ? (q($dbmy, 'INSERT INTO dot_areas_departamentos (gerencia,proceso,cargo,funcion,centro_costo,nombre_centro_costo,tipo_costo) VALUES (?,?,?,?,?,?,?)', $av) ? (int)$dbmy->Insert_ID() : 0) : (int)$aRs->fields['id'];
-        $lv = [$areaId, $jefe, txt($p, 'empresa', 100), txt($p, 'agencia', 100), txt($p, 'plataforma', 100), txt($p, 'tipo_contrato', 80), txt($p, 'estado', 50) ?? 'ACTIVO', fecha($p, 'ingreso'), txt($p, 'motivo_retiro', 255)];
+        $lv = [$areaId, $jefe, txt($p, 'empresa', 100), txt($p, 'agencia', 100), txt($p, 'plataforma', 100), $tipoContrato, txt($p, 'estado', 50) ?? 'ACTIVO', fecha($p, 'ingreso'), txt($p, 'motivo_retiro', 255)];
         $lRs = q($dbmy, 'SELECT id FROM dot_info_laboral WHERE colaborador_id=? ORDER BY id DESC LIMIT 1', [$cid]);
         $lRs->EOF
             ? q($dbmy, 'INSERT INTO dot_info_laboral (colaborador_id,area_id,jefe_inmediato_id,empresa,agencia,plataforma,tipo_contrato,estado,ingreso,motivo_retiro) VALUES (?,?,?,?,?,?,?,?,?,?)', array_merge([$cid], $lv))
