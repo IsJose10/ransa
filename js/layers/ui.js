@@ -328,6 +328,31 @@
           if (selected !== undefined && selected !== null) sel.value = String(selected);
         };
 
+        const syncCentroCosto = () => {
+          const input = q('#lab-centro-costo');
+          const nombre = q('#lab-nombre-centro-costo');
+          const tipo = q('#lab-tipo-costo');
+          if (!input || !nombre || !tipo) return;
+          const codigo = input.value.trim().toLocaleUpperCase();
+          const matches = (cat.centros_costo_detalle || []).filter((item) =>
+            String(item.centro_costo || '').trim().toLocaleUpperCase() === codigo
+          );
+          const unique = new Map(matches.map((item) => [
+            `${item.nombre_centro_costo || ''}\u0000${item.tipo_costo || ''}`,
+            item
+          ]));
+          if (unique.size === 1) {
+            const [item] = unique.values();
+            nombre.value = item.nombre_centro_costo || '';
+            tipo.value = item.tipo_costo || '';
+          } else {
+            nombre.value = '';
+            tipo.value = '';
+          }
+        };
+        q('#lab-centro-costo')?.addEventListener('input', syncCentroCosto);
+        q('#lab-centro-costo')?.addEventListener('change', syncCentroCosto);
+
         const showMatches = (box, query, onPick, skipId = 0) => {
           if (!box) return;
           const m = cat.colaboradores.filter((c) => Number(c.id) !== Number(skipId) && (!query || Logic().matchesSearch(`${c.nombre} ${c.cedula}`, query))).slice(0, 20);
@@ -353,7 +378,14 @@
              ['#global-colaborador-select', colab.id], ['#acta-colaborador-select', colab.id]].forEach(([s, v]) => { const e = q(s); if (e) e.value = v || ''; });
             if (lab !== undefined) {
               ['ingreso', 'cargo', 'tipo_contrato', 'agencia', 'estado', 'jefe_inmediato_id', 'gerencia', 'centro_costo', 'nombre_centro_costo', 'tipo_costo', 'empresa', 'plataforma', 'proceso', 'funcion', 'motivo_retiro'].forEach((k) => {
-                const e = q(`#form-laboral [name="${k}"]`); if (e) e.value = lab?.[k] || (k === 'estado' ? 'ACTIVO' : '');
+                const e = q(`#form-laboral [name="${k}"]`);
+                if (!e) return;
+                if (k === 'tipo_contrato') {
+                  const savedType = String(lab?.[k] || '').trim().toUpperCase();
+                  e.value = savedType ? (savedType === 'DIRECTO' ? 'DIRECTO' : 'TEMPORAL') : '';
+                } else {
+                  e.value = lab?.[k] || (k === 'estado' ? 'ACTIVO' : '');
+                }
               });
               const j = cat.colaboradores.find((x) => Number(x.id) === Number(lab?.jefe_inmediato_id));
               if (q('#lab-jefe-search')) q('#lab-jefe-search').value = j ? `${j.nombre} (${j.cedula})` : '';

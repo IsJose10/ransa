@@ -10,8 +10,8 @@ body.app {
   --m-bg: #f5f7f5;
   --m-surface: #ffffff;
   --m-surface-2: #f7faf8;
-  --m-sidebar: #123b27;
-  --m-sidebar-soft: #1b5135;
+  --m-sidebar: #184632;
+  --m-sidebar-soft: #22543a;
   /* Borders + dividers */
   --m-border: #e4e7ec;
   --m-border-soft: #eef0f3;
@@ -145,7 +145,7 @@ body.app .navbar-sidebar .navbar__list > li > a {
   gap: 12px;
   padding: 9px 12px;
   margin: 2px 0;
-  color: #cbd5e1; /* slate-300 — ~7.4:1 on #0f172a */
+  color: #ffffff;
   border-radius: var(--m-radius-sm);
   font-size: 13.5px;
   font-weight: 500;
@@ -160,7 +160,7 @@ body.app .navbar-sidebar .navbar__list > li > a {
 body.app .navbar-sidebar .navbar__list > li > a > i {
   width: 18px;
   font-size: 15px;
-  color: #94a3b8; /* slate-400 */
+  color: rgba(255, 255, 255, 0.88);
   text-align: center;
   margin-right: 0; /* override legacy 19px */
   flex-shrink: 0;
@@ -168,23 +168,23 @@ body.app .navbar-sidebar .navbar__list > li > a > i {
 }
 
 body.app .navbar-sidebar .navbar__list > li > a:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 
 body.app .navbar-sidebar .navbar__list > li > a:hover > i {
-  color: #e2e8f0;
+  color: #ffffff;
 }
 
 /* Active item — brand-blue pill background + accent rail on the left. */
 body.app .navbar-sidebar .navbar__list > li.active > a {
-  background: rgba(var(--m-accent-rgb), 0.2);
+  background: rgba(0, 0, 0, 0.14);
   color: #ffffff;
   font-weight: 600;
 }
 
 body.app .navbar-sidebar .navbar__list > li.active > a > i {
-  color: #93b4ec; /* light wash of the brand blue */
+  color: #ffffff;
 }
 
 body.app .navbar-sidebar .navbar__list > li.active > a::before {
@@ -194,7 +194,7 @@ body.app .navbar-sidebar .navbar__list > li.active > a::before {
   top: 6px;
   bottom: 6px;
   width: 3px;
-  background: var(--m-accent);
+  background: rgba(255, 255, 255, 0.92);
   border-radius: 0 2px 2px 0;
 }
 
@@ -212,13 +212,13 @@ body.app .navbar-sidebar .navbar__list > li.has-sub > a.js-arrow::after {
   top: 50%;
   transform: translateY(-50%);
   font-size: 9px;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.84);
   transition: transform 200ms ease, color 120ms ease;
 }
 
 body.app .navbar-sidebar .navbar__list > li.has-sub > a.js-arrow.open::after {
   transform: translateY(-50%) rotate(180deg);
-  color: #cbd5e1;
+  color: #ffffff;
 }
 
 /* Sub-list — properly nested with an indent guide rail, no awkward 34px
@@ -238,7 +238,7 @@ body.app .navbar-sidebar .navbar__list .navbar__sub-list::before {
   top: 4px;
   bottom: 6px;
   width: 1px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.28);
 }
 
 body.app .navbar-sidebar .navbar__list .navbar__sub-list li {
@@ -250,7 +250,7 @@ body.app .navbar-sidebar .navbar__list .navbar__sub-list li a {
   display: block;
   padding: 6px 12px; /* override legacy 11.5px 0 */
   font-size: 13px;
-  color: #94a3b8; /* slate-400 */
+  color: rgba(255, 255, 255, 0.9);
   border-radius: var(--m-radius-sm);
   text-decoration: none;
   margin: 1px 0;
@@ -259,13 +259,13 @@ body.app .navbar-sidebar .navbar__list .navbar__sub-list li a {
 }
 
 body.app .navbar-sidebar .navbar__list .navbar__sub-list li a:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 
 body.app .navbar-sidebar .navbar__list .navbar__sub-list li.active > a,
 body.app .navbar-sidebar .navbar__list .navbar__sub-list li > a.active {
-  background: rgba(var(--m-accent-rgb), 0.14);
+  background: rgba(0, 0, 0, 0.14);
   color: #ffffff;
 }
 
@@ -274,7 +274,7 @@ body.app .navbar-sidebar .nav-group-label {
   padding: 14px 12px 6px;
   font-size: 11px;
   font-weight: 600;
-  color: #64748b;
+  color: rgba(255, 255, 255, 0.86);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -1213,7 +1213,7 @@ body.app .menu-sidebar .logo .logo-text {
   /* Hover — subtle; clearly distinct from the filled active state. */
   body.app.sidebar-collapsed .navbar-sidebar .navbar__list > li:not(.active) > a:hover,
   body.app.sidebar-collapsed .navbar-sidebar .navbar__list > li:not(.active) > a:focus-visible {
-    background: rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.16);
     color: #ffffff;
   }
   body.app.sidebar-collapsed .navbar-sidebar .navbar__list > li:not(.active) > a:hover > i,
@@ -1222,7 +1222,7 @@ body.app .menu-sidebar .logo .logo-text {
   }
   /* Active — flat brand-blue pill, no glow shadow. */
   body.app.sidebar-collapsed .navbar-sidebar .navbar__list > li.active > a {
-    background: var(--m-accent);
+    background: rgba(0, 0, 0, 0.16);
     color: #ffffff;
     box-shadow: none;
   }
@@ -1874,10 +1874,14 @@ body.app.auth-page .auth-brand-badge {
   grid-row: 1/span 2;
   width: 44px;
   height: 44px;
-  object-fit: contain;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 8px;
-  background: #fff;
-  box-shadow: none;
+  background: var(--m-accent);
+  color: #fff;
+  font-size: 21px;
+  font-weight: 800;
 }
 
 body.app.auth-page .auth-brand-letter {
@@ -1894,7 +1898,8 @@ body.app.auth-page .auth-brand-title {
 body.app.auth-page .auth-brand-subtitle {
   color: #64748b;
   margin: 2px 0 0;
-  font-size: 12.5px;
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 body.app.auth-page .form-control,
@@ -9459,11 +9464,22 @@ body.app.login-splash .login-splash__content {
   place-items: center;
 }
 
-body.app.login-splash .login-splash__image {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
+body.app.login-splash .login-splash__brand {
+  color: #fff;
+  text-align: center;
+}
+
+body.app.login-splash .login-splash__brand h1 {
+  margin: 0 0 8px;
+  font-size: clamp(40px, 8vw, 72px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+body.app.login-splash .login-splash__brand p {
+  margin: 0;
+  color: #d1d5db;
+  font-size: 13px;
 }
 
 body.app.ransa-workspace .menu-sidebar .navbar__list .ransa-open-submenu {
@@ -9479,6 +9495,65 @@ body.app .ransa-workspace-footer {
 }
 
 body.app .menu-sidebar .logo-mark {
-  object-fit: contain;
-  object-position: center;
+  text-align: center;
+}
+
+body.app .siac-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+body.app .siac-brand .logo-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+}
+
+body.app .siac-brand .logo-subtitle {
+  color: rgba(255, 255, 255, 0.76);
+  font-family: var(--m-font);
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+body.app .header-mobile .siac-brand {
+  max-width: calc(100% - 56px);
+}
+
+body.app .header-mobile .siac-brand .logo-mark {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, var(--m-accent) 0%, var(--m-accent-hover) 100%);
+  box-shadow: 0 4px 12px rgba(var(--m-accent-rgb), 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+body.app .header-mobile .siac-brand .logo-text {
+  color: var(--m-text);
+  font-family: var(--m-font);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+body.app .header-mobile .siac-brand .logo-subtitle {
+  color: var(--m-text-muted);
+}
+
+@media (min-width: 992px) {
+  body.app.sidebar-collapsed .menu-sidebar .siac-brand .logo-copy {
+    display: none;
+  }
 }
