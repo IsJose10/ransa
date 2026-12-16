@@ -144,6 +144,28 @@ body.app.login-splash .login-splash__brand p {
     color: #d1d5db;
     font-size: 13px;
 }
+body.app .ransa-workspace-footer {
+    position: relative;
+    min-height: 176px;
+}
+body.app .ransa-workspace-footer .workspace-mascot {
+    position: absolute;
+    right: clamp(16px, 2.5vw, 36px);
+    bottom: 0;
+    width: 136px;
+    height: auto;
+    transform: scaleX(-1);
+    pointer-events: none;
+}
+@media (max-width: 575.98px) {
+    body.app .ransa-workspace-footer {
+        min-height: 120px;
+    }
+    body.app .ransa-workspace-footer .workspace-mascot {
+        right: 12px;
+        width: 92px;
+    }
+}
 body.app.ransa-workspace .menu-sidebar .navbar__list .ransa-open-submenu {
     display: block;
 }

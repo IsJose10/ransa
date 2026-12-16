@@ -55,6 +55,18 @@
     }
   };
 
+  global.crearUsuario = function () {
+    global.RansaUI.users.save();
+  };
+
+  global.actualizarAplicacionUsuario = function (checkboxId, codUsuario, codAplicacion, heredada) {
+    global.RansaUI.userApps.toggle(checkboxId, codUsuario, codAplicacion, heredada);
+  };
+
+  global.restablecerAplicacionUsuario = function (codUsuario, codAplicacion) {
+    global.RansaUI.userApps.reset(codUsuario, codAplicacion);
+  };
+
   global.myFunction = function () {
     const input = document.getElementById('myInput');
     global.RansaUI.filterTableRows('myTable', input ? input.value : '', 1);
