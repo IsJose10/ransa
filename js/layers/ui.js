@@ -118,10 +118,6 @@
 
       remove() {
         this.save('E');
-      },
-
-      filterTable(term) {
-        RansaUI.filterTableRows('myTable', term, 1);
       }
     },
 
@@ -167,10 +163,6 @@
             if (checkbox) checkbox.checked = !isChecked; // Revertir en error
           }
         });
-      },
-
-      filterTable(term) {
-        RansaUI.filterTableRows('myTable', term, 1);
       }
     },
 
@@ -218,8 +210,64 @@
         });
       },
 
-      filterTable(term) {
-        RansaUI.filterTableRows('myTable', term, 1);
+    },
+
+    users: {
+      save() {
+        const fields = ['usuario', 'nombre', 'clave', 'tipo_identificacion', 'nit', 'email', 'rol', 'csrf_token'];
+        const data = Object.fromEntries(fields.map((id) => {
+          const input = document.getElementById(id);
+          return [id, input ? input.value : ''];
+        }));
+        const payload = Logic().buildUserPayload(data);
+        const validation = Logic().validateNewUser(payload);
+        if (!validation.isValid) {
+          RansaUI.notify('warning', validation.errors.join(' '));
+          return;
+        }
+
+        Connection().loadFragment('usuarios_l.php', payload, 'contenedor');
+      }
+    },
+
+    userApps: {
+      save(payload) {
+        const validation = Logic().validateUserAppOverride(payload);
+        if (!validation.isValid) {
+          RansaUI.notify('warning', validation.errors.join(' '));
+          return;
+        }
+
+        Connection().loadFragment('usuario_aplicaciones_l.php', payload, 'contenedor', {
+          onSuccess: (html) => {
+            if (html.includes('data-ransa-type="error"')) {
+              const checkbox = document.getElementById(payload.checkbox_id);
+              if (checkbox) checkbox.checked = !checkbox.checked;
+            }
+          },
+          onError: () => {
+            const checkbox = document.getElementById(payload.checkbox_id);
+            if (checkbox) checkbox.checked = !checkbox.checked;
+          }
+        });
+      },
+
+      toggle(checkboxId, codUsuario, codAplicacion, heredada) {
+        const checkbox = document.getElementById(checkboxId);
+        const permitido = checkbox && checkbox.checked ? 1 : 0;
+        const base = Number(heredada) === 1 ? 1 : 0;
+        const op = permitido === base ? 'D' : 'S';
+        const token = document.getElementById('csrf_aplicaciones');
+        this.save({
+          ...Logic().buildUserAppPayload(op, codUsuario, codAplicacion, permitido),
+          csrf_token: token ? token.value : '',
+          checkbox_id: checkboxId
+        });
+      },
+
+      reset(codUsuario, codAplicacion) {
+        const token = document.getElementById('csrf_aplicaciones');
+        this.save({ ...Logic().buildUserAppPayload('D', codUsuario, codAplicacion, 0), csrf_token: token ? token.value : '' });
       }
     },
 

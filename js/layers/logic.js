@@ -217,6 +217,52 @@
       };
     },
 
+    validateUserAppOverride(data = {}) {
+      const op = String(data.op || '').toUpperCase();
+      const valid = ['S', 'D'].includes(op) &&
+        Number.isInteger(Number(data.cod_usuario)) && Number(data.cod_usuario) > 0 &&
+        Number.isInteger(Number(data.cod_aplicacion)) && Number(data.cod_aplicacion) > 0 &&
+        (op !== 'S' || [0, 1].includes(Number(data.permitido)));
+      return {
+        isValid: valid,
+        errors: valid ? [] : ['Los datos del permiso individual no son válidos.']
+      };
+    },
+
+    buildUserAppPayload(op, codUsuario, codAplicacion, permitido) {
+      return {
+        op: String(op).toUpperCase(),
+        cod_usuario: Number(codUsuario),
+        cod_aplicacion: Number(codAplicacion),
+        permitido: Number(permitido)
+      };
+    },
+
+    buildUserPayload(data = {}) {
+      return {
+        usuario: String(data.usuario || '').trim(),
+        nombre: String(data.nombre || '').trim(),
+        clave: String(data.clave || ''),
+        tipo_identificacion: String(data.tipo_identificacion || '').trim(),
+        nit: String(data.nit || '').trim(),
+        email: String(data.email || '').trim(),
+        rol: data.rol === '' || data.rol === undefined ? 0 : Number(data.rol),
+        csrf_token: String(data.csrf_token || '')
+      };
+    },
+
+    validateNewUser(data = {}) {
+      const errors = [];
+      if (!data.usuario || data.usuario.length > 200) errors.push('El usuario es obligatorio y no debe superar 200 caracteres.');
+      if (!data.nombre || data.nombre.length > 200) errors.push('El nombre es obligatorio y no debe superar 200 caracteres.');
+      if (!data.clave || data.clave.length < 4) errors.push('La contraseña debe tener al menos 4 caracteres.');
+      if (!data.tipo_identificacion || data.tipo_identificacion.length > 500) errors.push('El tipo de identificación es obligatorio y no debe superar 500 caracteres.');
+      if (!data.nit || data.nit.length > 500) errors.push('El número de identificación es obligatorio y no debe superar 500 caracteres.');
+      if (data.email && (data.email.length > 500 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))) errors.push('El correo electrónico no es válido.');
+      if (!Number.isInteger(data.rol) || data.rol < 0) errors.push('El rol seleccionado no es válido.');
+      return { isValid: errors.length === 0, errors };
+    },
+
     /**
      * Serializa las tallas seleccionadas en formato JSON (o cadena vacía si no hay selección)
      */

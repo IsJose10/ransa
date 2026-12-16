@@ -135,6 +135,23 @@ test('CAPA DE LÓGICA: RansaLogic validaciones y normalización de datos', () =>
   const userRolePayload = RansaLogic.buildUserRolePayload('e', '3', '15');
   assert.deepEqual({ ...userRolePayload }, { op: 'E', cod_rol: 3, cod_usuario: 15 });
 
+  const userAppPayload = RansaLogic.buildUserAppPayload('s', '15', '8', 0);
+  assert.deepEqual({ ...userAppPayload }, { op: 'S', cod_usuario: 15, cod_aplicacion: 8, permitido: 0 });
+  assert.equal(RansaLogic.validateUserAppOverride(userAppPayload).isValid, true);
+  assert.equal(RansaLogic.validateUserAppOverride({ ...userAppPayload, permitido: 2 }).isValid, false);
+
+  const userPayload = RansaLogic.buildUserPayload({
+    usuario: ' ana ', nombre: ' Ana Pérez ', clave: 'clave-segura',
+    tipo_identificacion: 'CC', nit: '12345', email: 'ana@example.com', rol: '3', csrf_token: 'token'
+  });
+  assert.deepEqual({ ...userPayload }, {
+    usuario: 'ana', nombre: 'Ana Pérez', clave: 'clave-segura',
+    tipo_identificacion: 'CC', nit: '12345', email: 'ana@example.com', rol: 3, csrf_token: 'token'
+  });
+  assert.equal(RansaLogic.validateNewUser(userPayload).isValid, true);
+  assert.equal(RansaLogic.validateNewUser({ ...userPayload, email: 'no-es-correo' }).isValid, false);
+  assert.equal(RansaLogic.validateNewUser({ ...userPayload, rol: NaN }).isValid, false);
+
   // 6. Validación de Colaboradores, Dotación y Firma
   assert.equal(RansaLogic.serializeSelectedSizes(['M', '', '32']), '["M","32"]');
   assert.equal(RansaLogic.serializeSelectedSizes(['', '']), '');
@@ -330,9 +347,50 @@ test('CAPA DE FRONT / UI: RansaUI orquestación, puentes legacy y delegación', 
   ctx.actualizar('role-2', 17, 2);
   assert.deepEqual(associationCalls, ['user-query', ['user-toggle', 'role-2', 17, 2]]);
 
+  let userAppPayload = null;
+  const appCheckbox = { checked: true };
+  ctx.document.getElementById = id => (id === 'app-8' ? appCheckbox : id === 'csrf_aplicaciones' ? { value: 'token' } : null);
+  ctx.RansaConnection.loadFragment = (url, params, target, options) => {
+    fragmentLoadedUrl = url;
+    userAppPayload = params;
+    if (options && options.onSuccess) options.onSuccess('<div data-ransa-type="success"></div>');
+    return Promise.resolve(true);
+  };
+  RansaUI.userApps.toggle('app-8', 17, 8, 0);
+  assert.equal(fragmentLoadedUrl, 'usuario_aplicaciones_l.php');
+  assert.deepEqual({ ...userAppPayload }, {
+    op: 'S', cod_usuario: 17, cod_aplicacion: 8, permitido: 1, csrf_token: 'token', checkbox_id: 'app-8'
+  });
+
+  appCheckbox.checked = false;
+  RansaUI.userApps.toggle('app-8', 17, 8, 1);
+  assert.equal(userAppPayload.op, 'S');
+  assert.equal(userAppPayload.permitido, 0);
+
+  appCheckbox.checked = true;
+  RansaUI.userApps.toggle('app-8', 17, 8, 1);
+  assert.equal(userAppPayload.op, 'D');
+  RansaUI.userApps.reset(17, 8);
+  assert.equal(userAppPayload.op, 'D');
+  assert.equal(userAppPayload.checkbox_id, undefined);
+
+  appCheckbox.checked = false;
+  ctx.RansaConnection.loadFragment = (url, params, target, options) => {
+    options.onSuccess('<div data-ransa-type="error"></div>');
+    return Promise.resolve(true);
+  };
+  RansaUI.userApps.toggle('app-8', 17, 8, 1);
+  assert.equal(appCheckbox.checked, true);
+
   userRoleView = false;
   ctx.consultar();
   assert.equal(associationCalls[associationCalls.length - 1], 'app-query');
+
+  ctx.RansaConnection.loadFragment = (url, params) => {
+    fragmentLoadedUrl = url;
+    fragmentLoadedParams = params;
+    return Promise.resolve(true);
+  };
 
   // 1. Test ver(cod)
   ver(42);
@@ -351,6 +409,26 @@ test('CAPA DE FRONT / UI: RansaUI orquestación, puentes legacy y delegación', 
   RansaUI.roles.save('M');
   assert.equal(fragmentLoadedUrl, 'roles_l.php');
   assert.deepEqual({ ...fragmentLoadedParams }, { op: 'M', codigo: '10', nombre: 'Auditor Contable' });
+
+  const userFields = {
+    usuario: 'ana', nombre: 'Ana Pérez', clave: 'clave-segura',
+    tipo_identificacion: 'CC', nit: '12345', email: '', rol: '2', csrf_token: 'token', csrf_token: 'token'
+  };
+  ctx.document.getElementById = id => ({ value: userFields[id] || '' });
+  RansaUI.users.save();
+  assert.equal(fragmentLoadedUrl, 'usuarios_l.php');
+  assert.deepEqual({ ...fragmentLoadedParams }, {
+    usuario: 'ana', nombre: 'Ana Pérez', clave: 'clave-segura',
+    tipo_identificacion: 'CC', nit: '12345', email: '', rol: 2, csrf_token: 'token'
+  });
+
+  ctx.document.getElementById = (id) => {
+    if (id === 'op') return { value: '' };
+    if (id === 'codigo') return { value: '10' };
+    if (id === 'nombre') return { value: 'Auditor Contable' };
+    if (id === 'contenedor') return container;
+    return null;
+  };
 
   let deleteConfirmation = '';
   RansaUI.confirm = message => {
