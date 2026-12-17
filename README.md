@@ -2,7 +2,7 @@
 
 ## Páginas HTML y plantillas
 
-Las 35 páginas HTML de la raíz son resultados generados; no se editan directamente.
+Las 21 páginas HTML generadas por Pug en la raíz son resultados; no se editan directamente.
 Cada ruta tiene una plantilla de entrada en `src/pug/pages/`. El menú enlaza estas
 rutas, por lo que quitarlas sin retirar también sus enlaces rompería la navegación.
 

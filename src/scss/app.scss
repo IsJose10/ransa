@@ -13,7 +13,6 @@
 @use 'app/legacy-overrides';
 @use 'app/rank-list';
 @use 'app/section-cards';
-@use 'app/project-list';
 @use 'app/forms-bootstrap';
 @use 'app/inbox';
 @use 'app/card-showcase';
@@ -35,9 +34,6 @@
 
 // Per-page styling.
 @use 'app/settings';
-@use 'app/kanban';
-@use 'app/pricing';
-@use 'app/invoice';
 @use 'app/wizard';
 @use 'app/data-table';
 @use 'app/theme-presets';
