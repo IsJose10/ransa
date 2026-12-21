@@ -1,5 +1,6 @@
 <?php
 include ("conexion.php");
+ransaRequireAdministrator($dbmy);
 
 $cod_rol = isset($_REQUEST['rol']) ? (int) $_REQUEST['rol'] : 0;
 
@@ -28,15 +29,11 @@ $cod_rol = isset($_REQUEST['rol']) ? (int) $_REQUEST['rol'] : 0;
 	
 		if($cod_rol==$codigo)
 		{
-			echo "
-			<option value='$codigo' selected>".utf8_encode($nombre)."</option>
-			";
+			echo '<option value="' . (int) $codigo . '" selected>' . htmlspecialchars($nombre, ENT_QUOTES, 'UTF-8') . '</option>';
 		}
 		else
 		{
-			echo "
-			<option value='$codigo'>".utf8_encode($nombre)."</option>
-			";
+			echo '<option value="' . (int) $codigo . '">' . htmlspecialchars($nombre, ENT_QUOTES, 'UTF-8') . '</option>';
 		}
 		
 		
@@ -91,7 +88,7 @@ if ($cod_rol > 0)
 
 	<tr>
 		<td align=center><?php  echo $j;?></td>
-		<td ><?php echo $nombre_b;?></td>
+		<td><?php echo htmlspecialchars($nombre_b, ENT_QUOTES, 'UTF-8');?></td>
 		<?php
 		if($fq==0)
 		{

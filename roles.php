@@ -1,5 +1,6 @@
 <?php
 include ("conexion.php");
+ransaRequireAdministrator($dbmy);
 
 $cod = isset($_REQUEST['cod']) ? trim($_REQUEST['cod']) : '';
 $id_a = '';

@@ -100,6 +100,15 @@ function ejecutar($db, $sql, $values)
     return $result;
 }
 
+$applicationAccess = ransaHasApplicationAccess($dbmy, $_SESSION['id'] ?? 0, 'colaboradores_dotacion.html');
+if ($applicationAccess === null) {
+    error_log('[colaboradores_dotacion_guardar] No se pudieron verificar los permisos de la aplicación.');
+    fallar(500, 'No se pudieron verificar los permisos.');
+}
+if ($applicationAccess !== true) {
+    fallar(403, 'No tienes permiso para acceder al módulo de dotación.');
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['accion']) && $_GET['accion'] === 'token') {
     if (empty($_SESSION['colaboradores_dotacion_csrf'])) {
         $_SESSION['colaboradores_dotacion_csrf'] = bin2hex(random_bytes(32));

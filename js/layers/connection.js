@@ -67,11 +67,20 @@
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), options.timeout || DEFAULT_TIMEOUT);
 
+      const method = (options.method || 'GET').toUpperCase();
+      const headers = { ...(options.headers || {}) };
+      if (method === 'POST' && !headers['X-CSRF-Token'] && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && typeof meta.getAttribute === 'function' && meta.getAttribute('content')) {
+          headers['X-CSRF-Token'] = meta.getAttribute('content');
+        }
+      }
+
       const config = {
-        method: options.method || 'GET',
-        headers: options.headers || {},
+        method,
         signal: controller.signal,
-        ...options
+        ...options,
+        headers
       };
 
       try {
@@ -240,12 +249,12 @@
     /**
      * Envía la firma en Base64 al backend PHP (base DEMO)
      */
-    async saveFirma(firmaBase64) {
+    async saveFirma(firmaBase64, colaboradorId, vigenciaId, snapshotHash, csrfToken) {
       const respuesta = await fetch('guardar_firma.php', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ firma: firmaBase64 })
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({ firma: firmaBase64, colaborador_id: colaboradorId, vigencia_id: vigenciaId, snapshot_hash: snapshotHash })
       });
       const datos = await respuesta.json();
       if (!respuesta.ok || !datos.ok) {
@@ -330,7 +339,7 @@
     getDotacionBootstrap() { return this.dotApi('GET', 'bootstrap'); },
     getDotacionColaborador(params = {}) { return this.dotApi('GET', 'colaborador', params); },
     listAprobacionesDotacion(params = {}) { return this.dotApi('GET', 'aprobaciones', params); },
-    getActaDotacion(colaboradorId) { return this.dotApi('GET', 'acta', { colaborador_id: colaboradorId }); },
+    getActaDotacion(colaboradorId, vigenciaId) { return this.dotApi('GET', 'acta', { colaborador_id: colaboradorId, vigencia_id: vigenciaId }); },
     savePersonalDotacion(payload, token) { return this.dotApi('POST', 'guardar_personal', payload, token); },
     saveLaboralDotacion(payload, token) { return this.dotApi('POST', 'guardar_laboral', payload, token); },
     saveSolicitudDotacion(payload, token) { return this.dotApi('POST', 'guardar_solicitud', payload, token); },

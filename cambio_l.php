@@ -1,19 +1,20 @@
 <?php
 
 include ("conexion.php");
+ransaRequirePostCsrf('csrf');
 
-$clave_actual = isset($_REQUEST['clave_actual']) ? (string) $_REQUEST['clave_actual'] : '';
-$clave_nueva = isset($_REQUEST['clave_nueva']) ? (string) $_REQUEST['clave_nueva'] : '';
+$clave_actual = isset($_POST['clave_actual']) && is_string($_POST['clave_actual']) ? $_POST['clave_actual'] : '';
+$clave_nueva = isset($_POST['clave_nueva']) && is_string($_POST['clave_nueva']) ? $_POST['clave_nueva'] : '';
 $id = (int) $_SESSION["id"];
 
-if ($clave_actual === '' || strlen($clave_nueva) < 4 || strlen($clave_nueva) > 72) {
-	echo '<div data-ransa-server-response data-ransa-type="error" data-ransa-message="La contraseña nueva debe tener entre 4 y 72 bytes."></div>';
+if ($clave_actual === '' || strlen($clave_nueva) < 12 || strlen($clave_nueva) > 72) {
+	http_response_code(422);
+	echo '<div data-ransa-server-response data-ransa-type="error" data-ransa-message="La contraseña nueva debe tener entre 12 y 72 bytes y enviarse por POST."></div>';
 	exit;
 }
 
 // Verificar contraseña actual
-$q = "select * from usuarios where id=$id";
-$eq = $dbmy->Execute($q);
+$eq = $dbmy->Execute('SELECT clave FROM usuarios WHERE id = ?', array($id));
 
 if(!$eq || $eq->RecordCount() == 0)
 {
@@ -24,7 +25,7 @@ if(!$eq || $eq->RecordCount() == 0)
 
 $clave_db = $eq->fields['clave'];
 
-if (!password_verify($clave_actual, $clave_db) && !hash_equals((string) $clave_db, $clave_actual))
+if (!password_verify($clave_actual, (string) $clave_db))
 {
 	echo '<div data-ransa-server-response data-ransa-type="error" data-ransa-message="La contraseña actual no es correcta." data-ransa-reload="cambio.php" data-ransa-params="{}"></div>';
 	die();
@@ -39,9 +40,9 @@ if ($hash === false) {
 }
 
 $dbmy->beginTrans();
-$q = "update usuarios set clave=" . $dbmy->qstr($hash) . " where id=$id";
+$q = 'UPDATE usuarios SET clave = ? WHERE id = ?';
 
-if(!$eq = $dbmy->Execute($q))
+if (!$dbmy->Execute($q, array($hash, $id)))
 {
 	echo '<div data-ransa-server-response data-ransa-type="error" data-ransa-message="ERROR AL ACTUALIZAR LA CONTRASEÑA, POR FAVOR COMUNIQUE AL ADMINISTRADOR DEL SISTEMA"></div>';
 	$dbmy->RollbackTrans();
@@ -49,6 +50,9 @@ if(!$eq = $dbmy->Execute($q))
 	exit();
 }
 $dbmy->CommitTrans();
+session_regenerate_id(true);
+$_SESSION['csrf'] = bin2hex(random_bytes(32));
+ransaAuditLog($dbmy, 'cambio_clave', "user=$id");
 
 echo '<div data-ransa-server-response data-ransa-type="success" data-ransa-message="Contraseña actualizada exitosamente." data-ransa-reload="cambio.php" data-ransa-params="{}"></div>';
 ?>

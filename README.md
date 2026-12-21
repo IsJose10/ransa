@@ -97,3 +97,47 @@ rol inicial y requiere el rol `Administrador`. El acceso está en el menú de cu
 y en la pantalla de asociación de usuarios a roles. Las contraseñas nuevas se
 guardan con hash; los accesos heredados en texto plano se verifican de forma
 compatible y se convierten al iniciar sesión.
+
+Antes de desplegar los controles de permisos, ejecuta una vez
+`migrations/security_roles.sql`. La migración marca el rol Administrador existente
+y crea el rol Aprobador de Dotación. Después, un administrador debe asignar este
+último únicamente a quienes puedan resolver solicitudes y firmar actas. Los usuarios
+que solicitan dotación necesitan además acceso efectivo a la aplicación.
+
+Para habilitar actas firmadas, respalda la base de datos y verifica que el esquema
+del módulo de dotación y `migrations/colaboradores_dotacion_firma.sql` ya estén
+aplicados. Luego ejecuta una sola vez `migrations/firmas_integridad.sql` con un
+cliente compatible con la instrucción `DELIMITER` (por ejemplo, el cliente MySQL).
+Esta migración asocia cada firma con el aprobador, colaborador y vigencia, guarda
+una instantánea y hash SHA-256 por acta y crea triggers que bloquean cambios o
+eliminaciones posteriores. La imagen de firma también queda vinculada por su
+propio hash y al contenido exacto aprobado. Las firmas históricas quedan sin
+asociación y no se pueden reutilizar para nuevas actas. Las entregas históricas
+con campos de firma heredados no se convierten automáticamente; el módulo las
+bloquea para evitar re-firmarlas y requieren revisión manual.
+
+Antes de desplegar la validación de contraseñas solo con hash, respalda la tabla
+`usuarios`, ejecuta `php migrations/hash_legacy_passwords.php` para conocer cuántas
+claves requieren conversión y, tras revisar el respaldo, repite el comando con
+`--apply`. El script solo funciona por consola y no muestra las claves.
+
+Ejecuta también una vez `migrations/login_attempts.sql` antes de habilitar el login
+con bloqueo. Configura `RANSA_RATE_LIMIT_KEY` con al menos 32 caracteres aleatorios.
+Para el segundo factor por correo, configura `RANSA_MAIL_FROM` y el transporte de
+correo saliente de PHP; si el envío no está disponible, los administradores no
+podrán completar el acceso.
+
+Las rutas web autentificadas requieren HTTPS. `sesion.php` rechaza HTTP y configura
+cookies de sesión `Secure`, `HttpOnly` y `SameSite=Lax`, además de un tiempo de
+inactividad de 30 minutos.
+
+## Configuración de credenciales de base de datos
+
+Configura `RANSA_DB_USER` y `RANSA_DB_PASSWORD` en el entorno del proceso PHP; ambos
+son obligatorios y no deben guardarse en el repositorio. Opcionalmente, define
+`RANSA_DB_HOST` y `RANSA_DB_NAME` (por defecto, `localhost` y `demo`). En Apache o
+PHP-FPM, configura estas variables en el entorno del servicio o del pool y reinicia
+el servicio para que PHP las reciba. Si una credencial se versionó alguna vez,
+trátala como comprometida: rótala en todos los entornos y coordina una limpieza del
+historial con quienes usan el repositorio; cambiar la visibilidad del repositorio no
+revoca copias o clones previos.

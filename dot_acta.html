@@ -21,6 +21,10 @@
     </div>
     <div class="colab-picker__results" data-picker-results hidden></div>
   </div>
+  <div class="module-card p-3 mb-3 no-print row g-2 align-items-end mx-0">
+    <div class="col-md-8"><label class="form-label fw-semibold mb-1" for="acta-vigencia-select">Vigencia del Acta</label><select class="form-select" id="acta-vigencia-select"></select></div>
+    <div class="col-md-4"><button class="btn btn-outline-primary w-100" id="btn-cargar-acta" type="button">Cargar Acta</button></div>
+  </div>
 
   <article class="acta-entrega module-card mb-3" id="acta-documento">
     <div class="acta-entrega__top">
@@ -31,12 +35,15 @@
     <div class="acta-entrega__fields">
       <div class="acta-field"><span class="acta-field__label">NOMBRE:</span><span id="acta-nombre">—</span></div>
       <div class="acta-field"><span class="acta-field__label">CEDULA:</span><span id="acta-cedula">—</span></div>
+      <div class="acta-field"><span class="acta-field__label">VIGENCIA:</span><span id="acta-vigencia">—</span></div>
       <div class="acta-field"><span class="acta-field__label">TALLAS:</span><span id="acta-tallas">—</span></div>
       <div><div class="acta-field__label">DOTACION DE LEY:</div><div class="acta-section__sublabel">ELEMENTOS ENTREGADOS:</div><ul class="acta-items-list" id="acta-ley-list"></ul></div>
       <div><div class="acta-field__label">DOTACION EPP:</div><div class="acta-section__sublabel">ELEMENTOS ENTREGADOS:</div><ul class="acta-items-list" id="acta-epp-list"></ul></div>
-      <div><div class="acta-field__label">FIRMA COLABORADOR:</div><div class="acta-firma-box" id="acta-firma-preview"><span class="text-muted small">Pendiente de firma electrónica</span></div></div>
+      <div><div class="acta-field__label">FIRMA DEL COLABORADOR (CAPTURADA POR APROBADOR):</div><div class="acta-firma-box" id="acta-firma-preview"><span class="text-muted small">Pendiente de firma electrónica</span></div></div>
       <div class="acta-field"><span class="acta-field__label">FECHA ENTREGADO:</span><span id="acta-fecha">Pendiente de firma</span></div>
+      <div class="acta-field" id="acta-aprobador-wrap" hidden><span class="acta-field__label">CAPTURADA POR (ID DE USUARIO):</span><span id="acta-aprobador">—</span></div>
       <div class="acta-field" id="acta-numero-wrap" hidden><span class="acta-field__label">ENTREGA N°:</span><span id="acta-numero-entrega">—</span></div>
+      <div class="acta-field" id="acta-hash-wrap" hidden><span class="acta-field__label">VERIFICACIÓN SHA-256:</span><span id="acta-hash" style="overflow-wrap:anywhere"></span></div>
     </div>
     <div class="acta-entrega__footer no-print">
       <button class="btn btn-outline-success btn-sm" id="btn-volver-aprobacion" type="button"><i class="fa-solid fa-arrow-left me-1"></i>Volver a Aprobación</button>

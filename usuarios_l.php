@@ -29,7 +29,7 @@ $rol = $rol_raw === '' ? 0 : filter_var($rol_raw, FILTER_VALIDATE_INT);
 
 if (!$usuario || strlen($usuario) > 200 || !$nombre || strlen($nombre) > 200 ||
 	!$tipo || strlen($tipo) > 500 || !$nit || strlen($nit) > 500 ||
-	strlen($clave) < 4 || strlen($clave) > 72 ||
+	strlen($clave) < 12 || strlen($clave) > 72 ||
 	($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 500)) ||
 	$rol === false || $rol < 0) {
 	userError('Revise los campos requeridos y sus longitudes.');

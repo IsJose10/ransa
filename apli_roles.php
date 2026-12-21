@@ -1,5 +1,6 @@
 <?php
 include ("conexion.php");
+ransaRequireAdministrator($dbmy);
 
 $cod_usu = isset($_REQUEST['rol']) ? (int) $_REQUEST['rol'] : 0;
 $id_usuario_sesion = isset($_SESSION['id']) ? (int) $_SESSION['id'] : 0;
@@ -36,15 +37,11 @@ if ($es_administrador === true && empty($_SESSION['csrf_aplicaciones'])) $_SESSI
 	
 		if($cod_usu==$codigo)
 		{
-			echo "
-			<option value='$codigo' selected>".utf8_encode($datos)."</option>
-			";
+			echo '<option value="' . (int) $codigo . '" selected>' . htmlspecialchars($datos, ENT_QUOTES, 'UTF-8') . '</option>';
 		}
 		else
 		{
-			echo "
-			<option value='$codigo'>".utf8_encode($datos)."</option>
-			";
+			echo '<option value="' . (int) $codigo . '">' . htmlspecialchars($datos, ENT_QUOTES, 'UTF-8') . '</option>';
 		}
 		
 		
@@ -98,7 +95,7 @@ if ($cod_usu > 0)
 	?>
 	<tr class="active">
 		<td ><?php  echo $j;?></td>
-		<td  ><?php echo $nombre_b;?></td>
+		<td><?php echo htmlspecialchars($nombre_b, ENT_QUOTES, 'UTF-8');?></td>
 		<?php
 		if($fq==0)
 		{

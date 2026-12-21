@@ -2,6 +2,7 @@
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/dotacion_integridad.php';
 
 $dbmy->SetFetchMode(ADODB_FETCH_ASSOC);
 $dbmy->Execute('SET NAMES utf8mb4');
@@ -12,6 +13,11 @@ function res(int $code, array $data): void {
     exit;
 }
 function fail(int $code, string $msg): void { res($code, ['ok' => false, 'message' => $msg]); }
+function failTrans($db, int $code, string $msg): void {
+    $db->FailTrans();
+    $db->CompleteTrans();
+    fail($code, $msg);
+}
 function txt(array $s, string $k, int $max): ?string {
     if (!isset($s[$k]) || $s[$k] === '') return null;
     if (!is_scalar($s[$k])) fail(422, "Formato inválido en $k.");
@@ -39,20 +45,91 @@ function colList($db, string $sql, array $base = []): array {
     sort($base, SORT_NATURAL | SORT_FLAG_CASE);
     return array_values($base);
 }
-function buildActa($db, int $cid): array {
-    $c = q($db, 'SELECT id, cedula, nombre FROM dot_colaboradores WHERE id=?', [$cid]);
-    if ($c->EOF) fail(404, 'Colaborador no encontrado.');
-    $items = rows($db, "SELECT ae.id, ae.numero_entrega, ae.firma, ae.fecha_firma, ae.observaciones, ae.talla_asignada AS talla, dd.nombre_elemento, dd.requiere_ti, td.nombre_tipo FROM dot_asignaciones_entregas ae JOIN dot_dotacion dd ON dd.id=ae.dotacion_id JOIN dot_tipo_dotacion td ON td.id=dd.tipo_dotacion_id WHERE ae.colaborador_id=? AND ae.estado_dotacion='Aprobado' ORDER BY td.id, ae.id", [$cid]);
+function cargarItemsActa($db, int $cid, int $vid, ?int $actaId = null): array {
+    $select = "SELECT ae.id, ae.dotacion_id, ae.estado_dotacion, ae.observaciones, ae.talla_asignada AS talla, dd.nombre_elemento, dd.requiere_ti, td.nombre_tipo
+        FROM dot_asignaciones_entregas ae
+        JOIN dot_dotacion dd ON dd.id=ae.dotacion_id
+        JOIN dot_tipo_dotacion td ON td.id=dd.tipo_dotacion_id";
+    if ($actaId !== null) {
+        return rows($db, $select . ' WHERE ae.acta_id=? ORDER BY td.id, ae.id', [$actaId]);
+    }
+    return rows($db, $select . " WHERE ae.colaborador_id=? AND ae.vigencia_id=? AND ae.estado_dotacion='Aprobado' AND ae.acta_id IS NULL ORDER BY td.id, ae.id", [$cid, $vid]);
+}
+
+function buildActa($db, int $cid, int $vid): array {
+    $acta = q($db, 'SELECT id, firma_id, firmado_por, numero_entrega, fecha_firma, snapshot_json, hash_acta FROM dot_actas WHERE colaborador_id=? AND vigencia_id=?', [$cid, $vid]);
+    if ($acta->EOF) {
+        $c = q($db, 'SELECT id, cedula, nombre FROM dot_colaboradores WHERE id=?', [$cid]);
+        if ($c->EOF) fail(404, 'Colaborador no encontrado.');
+        if (!q($db, "SELECT id FROM dot_asignaciones_entregas WHERE colaborador_id=? AND vigencia_id=? AND estado_dotacion='Aprobado' AND (NULLIF(TRIM(firma), '') IS NOT NULL OR fecha_firma IS NOT NULL) LIMIT 1", [$cid, $vid])->EOF) {
+            fail(409, 'Esta vigencia contiene entregas firmadas antes de la migración y requiere revisión manual.');
+        }
+        $items = cargarItemsActa($db, $cid, $vid);
+        $vigencia = q($db, 'SELECT periodo FROM dot_vigencias WHERE id=?', [$vid]);
+        if ($vigencia->EOF) fail(404, 'Vigencia no encontrada.');
+        $periodo = (string)$vigencia->fields['periodo'];
+        $snapshot = dotacionSnapshotActa($c->fields, $vid, $periodo, '', '', $items);
+        $firmaUrl = $fechaFirma = $num = $hash = null;
+        $firmadoPor = null;
+        $contenidoHash = dotacionHashFirmaContext($c->fields, $vid, $periodo, $items);
+    } else {
+        $snapshot = json_decode((string)$acta->fields['snapshot_json'], true);
+        $hash = (string)$acta->fields['hash_acta'];
+        if (!is_array($snapshot) || !hash_equals($hash, dotacionHashSnapshot($snapshot)) ||
+            (int)($snapshot['colaborador']['id'] ?? 0) !== $cid ||
+            (int)($snapshot['vigencia_id'] ?? 0) !== $vid ||
+            (int)($snapshot['firma_id'] ?? 0) !== (int)$acta->fields['firma_id'] ||
+            (int)($snapshot['firmado_por'] ?? 0) !== (int)$acta->fields['firmado_por'] ||
+            (string)($snapshot['numero_entrega'] ?? '') !== (string)$acta->fields['numero_entrega'] ||
+            (string)($snapshot['fecha_firma'] ?? '') !== (string)$acta->fields['fecha_firma']) {
+            fail(409, 'El contenido del acta cambió después de la firma. Contacta al administrador.');
+        }
+        $contenidoHash = dotacionHashFirmaContext(
+            $snapshot['colaborador'],
+            $vid,
+            (string)$snapshot['periodo'],
+            $snapshot['items']
+        );
+        $firma = q($db, 'SELECT usuario_id, colaborador_id, vigencia_id, acta_id, snapshot_hash, imagen, imagen_hash FROM firmas WHERE id=?', [(int)$acta->fields['firma_id']]);
+        $firmaHash = $firma->EOF ? '' : hash('sha256', (string)$firma->fields['imagen']);
+        if ($firma->EOF || (int)$firma->fields['usuario_id'] !== (int)$acta->fields['firmado_por'] ||
+            (int)$firma->fields['colaborador_id'] !== $cid || (int)$firma->fields['vigencia_id'] !== $vid ||
+            (int)$firma->fields['acta_id'] !== (int)$acta->fields['id'] ||
+            !hash_equals((string)($snapshot['firma_sha256'] ?? ''), $firmaHash) ||
+            !hash_equals((string)$firma->fields['imagen_hash'], $firmaHash) ||
+            !hash_equals((string)$firma->fields['snapshot_hash'], $contenidoHash)) {
+            fail(409, 'La firma almacenada no coincide con el acta. Contacta al administrador.');
+        }
+        $num = (string)$snapshot['numero_entrega'];
+        $fechaFirma = (string)$snapshot['fecha_firma'];
+        $firmaUrl = 'guardar_firma.php?id=' . (int)$acta->fields['firma_id'];
+        $firmadoPor = (int)$acta->fields['firmado_por'];
+    }
     $ley = $epp = $tallas = [];
-    $firmaUrl = $fechaFirma = $num = null;
-    foreach ($items as $r) {
+    foreach ($snapshot['items'] as $r) {
         if (!empty($r['talla']) && !in_array($r['talla'], $tallas, true)) $tallas[] = $r['talla'];
         if ($r['nombre_tipo'] === 'Dotación EPP' || $r['nombre_tipo'] === 'Equipo TI' || (int)$r['requiere_ti'] === 1) $epp[] = $r; else $ley[] = $r;
-        if (!empty($r['firma'])) $firmaUrl = $r['firma'];
-        if (!empty($r['fecha_firma'])) $fechaFirma = $r['fecha_firma'];
-        if (!empty($r['numero_entrega'])) $num = $r['numero_entrega'];
     }
-    return ['colaborador' => $c->fields, 'tallas_resumen' => $tallas ? implode(', ', $tallas) : 'Sin especificar', 'dotacion_ley' => $ley, 'dotacion_epp' => $epp, 'firma_url' => $firmaUrl, 'fecha_firma' => $fechaFirma, 'numero_entrega' => $num];
+    return ['colaborador' => $snapshot['colaborador'], 'vigencia_id' => $vid, 'periodo' => $snapshot['periodo'], 'firmado_por' => $firmadoPor, 'tallas_resumen' => $tallas ? implode(', ', $tallas) : 'Sin especificar', 'dotacion_ley' => $ley, 'dotacion_epp' => $epp, 'firma_url' => $firmaUrl, 'fecha_firma' => $fechaFirma, 'numero_entrega' => $num, 'hash_acta' => $hash, 'contenido_hash' => $contenidoHash];
+}
+
+$applicationAccess = ransaHasApplicationAccess($dbmy, $_SESSION['id'] ?? 0, [
+    'colaboradores_dotacion.html', 'dot_personal.html', 'dot_laboral.html', 'dot_solicitud.html', 'dot_aprobacion.html', 'dot_acta.html'
+]);
+if ($applicationAccess === null) {
+    error_log('[dotacion_api] No se pudieron verificar los permisos de la aplicación.');
+    fail(500, 'No se pudieron verificar los permisos.');
+}
+if ($applicationAccess !== true) fail(403, 'No tienes permiso para acceder al módulo de dotación.');
+
+function exigirAprobadorDotacion(): void {
+    global $dbmy;
+    $isApprover = ransaIsDotacionApprover($dbmy, $_SESSION['id'] ?? 0);
+    if ($isApprover === null) {
+        error_log('[dotacion_api] No se pudo verificar el rol aprobador de dotación.');
+        fail(500, 'No se pudieron verificar los permisos de aprobación.');
+    }
+    if ($isApprover !== true) fail(403, 'Se requiere el rol Aprobador de Dotación.');
 }
 
 $_SESSION['colaboradores_dotacion_csrf'] ??= bin2hex(random_bytes(32));
@@ -108,7 +185,7 @@ try {
             $wSql = $w ? 'WHERE ' . implode(' AND ', $w) : '';
             $counts = rows($dbmy, "SELECT COUNT(DISTINCT CASE WHEN estado_dotacion='Pendiente' THEN CONCAT(colaborador_id, '-', COALESCE(vigencia_id,0)) END) AS pendientes, COUNT(DISTINCT CASE WHEN estado_dotacion='Aprobado' THEN CONCAT(colaborador_id, '-', COALESCE(vigencia_id,0)) END) AS aprobadas, COUNT(DISTINCT CASE WHEN estado_dotacion='Rechazado' THEN CONCAT(colaborador_id, '-', COALESCE(vigencia_id,0)) END) AS rechazadas FROM dot_asignaciones_entregas")[0];
             $kpis = ['Pendiente' => (int)$counts['pendientes'], 'Aprobado' => (int)$counts['aprobadas'], 'Rechazado' => (int)$counts['rechazadas']];
-            $list = rows($dbmy, "SELECT ae.id, ae.vigencia_id, v.periodo, ae.colaborador_id, ae.estado_dotacion, ae.motivo_rechazo, ae.observaciones, ae.talla_asignada, c.cedula, c.nombre, COALESCE(ad.nombre_centro_costo, ad.centro_costo, 'Sin asignar') AS centro_costo, dd.nombre_elemento, td.nombre_tipo FROM dot_asignaciones_entregas ae JOIN dot_colaboradores c ON c.id=ae.colaborador_id LEFT JOIN dot_vigencias v ON v.id=ae.vigencia_id LEFT JOIN dot_info_laboral il ON il.id=(SELECT MAX(id) FROM dot_info_laboral WHERE colaborador_id=c.id) LEFT JOIN dot_areas_departamentos ad ON ad.id=il.area_id JOIN dot_dotacion dd ON dd.id=ae.dotacion_id JOIN dot_tipo_dotacion td ON td.id=dd.tipo_dotacion_id $wSql ORDER BY CASE ae.estado_dotacion WHEN 'Pendiente' THEN 0 WHEN 'Aprobado' THEN 1 ELSE 2 END, ae.id DESC LIMIT 150", $p);
+            $list = rows($dbmy, "SELECT ae.id, ae.vigencia_id, v.periodo, ae.colaborador_id, ae.estado_dotacion, ae.motivo_rechazo, ae.observaciones, ae.talla_asignada, c.cedula, c.nombre, COALESCE(ad.nombre_centro_costo, ad.centro_costo, 'Sin asignar') AS centro_costo, dd.nombre_elemento, td.nombre_tipo, EXISTS(SELECT 1 FROM dot_actas da WHERE da.colaborador_id=ae.colaborador_id AND da.vigencia_id=ae.vigencia_id) AS acta_firmada FROM dot_asignaciones_entregas ae JOIN dot_colaboradores c ON c.id=ae.colaborador_id LEFT JOIN dot_vigencias v ON v.id=ae.vigencia_id LEFT JOIN dot_info_laboral il ON il.id=(SELECT MAX(id) FROM dot_info_laboral WHERE colaborador_id=c.id) LEFT JOIN dot_areas_departamentos ad ON ad.id=il.area_id JOIN dot_dotacion dd ON dd.id=ae.dotacion_id JOIN dot_tipo_dotacion td ON td.id=dd.tipo_dotacion_id $wSql ORDER BY CASE ae.estado_dotacion WHEN 'Pendiente' THEN 0 WHEN 'Aprobado' THEN 1 ELSE 2 END, ae.id DESC LIMIT 150", $p);
             $solicitudes = [];
             foreach ($list as $item) {
                 $key = $item['colaborador_id'] . '-' . ($item['vigencia_id'] ?? 0);
@@ -116,11 +193,13 @@ try {
                     $solicitudes[$key] = [
                         'ids' => [],
                         'colaborador_id' => $item['colaborador_id'],
+                        'vigencia_id' => $item['vigencia_id'],
                         'nombre' => $item['nombre'],
                         'cedula' => $item['cedula'],
                         'centro_costo' => $item['centro_costo'],
                         'periodo' => $item['periodo'],
                         'estado_dotacion' => $item['estado_dotacion'],
+                        'acta_firmada' => (int)$item['acta_firmada'] === 1,
                         'observaciones' => $item['observaciones'],
                         'motivo_rechazo' => $item['motivo_rechazo'],
                         'items' => [],
@@ -147,8 +226,9 @@ try {
             res(200, ['ok' => true, 'kpis' => $kpis, 'solicitudes' => array_values($solicitudes)]);
         }
         if ($act === 'acta') {
-            $cid = (int)($_GET['colaborador_id'] ?? 0);
-            res(200, ['ok' => true, 'acta' => $cid > 0 ? buildActa($dbmy, $cid) : fail(400, 'Selecciona un colaborador.')]);
+            $cid = (int)($_GET['colaborador_id'] ?? 0); $vid = (int)($_GET['vigencia_id'] ?? 0);
+            if ($cid <= 0 || $vid <= 0) fail(400, 'Selecciona colaborador y vigencia.');
+            res(200, ['ok' => true, 'acta' => buildActa($dbmy, $cid, $vid)]);
         }
         fail(400, 'Acción GET no válida.');
     }
@@ -197,20 +277,31 @@ try {
     if ($act === 'guardar_solicitud') {
         $cid = (int)($p['colaborador_id'] ?? 0); $vid = (int)($p['vigencia_id'] ?? 0); $items = $p['items'] ?? [];
         if ($cid <= 0 || $vid <= 0 || !is_array($items) || !$items) fail(422, 'Faltan datos para la solicitud.');
-        $obsGral = txt($p, 'observaciones', 1000);
         $dbmy->StartTrans();
+        if (q($dbmy, 'SELECT id FROM dot_colaboradores WHERE id=? FOR UPDATE', [$cid])->EOF ||
+            q($dbmy, 'SELECT id FROM dot_vigencias WHERE id=?', [$vid])->EOF) {
+            failTrans($dbmy, 422, 'Selecciona un colaborador y una vigencia válidos.');
+        }
+        if (!q($dbmy, 'SELECT id FROM dot_actas WHERE colaborador_id=? AND vigencia_id=?', [$cid, $vid])->EOF) {
+            failTrans($dbmy, 409, 'Ya existe un acta firmada para este colaborador y vigencia.');
+        }
+        $obsGral = txt($p, 'observaciones', 1000);
         foreach ($items as $it) {
+            if (!is_array($it)) failTrans($dbmy, 422, 'Formato de elemento inválido.');
             $did = (int)($it['dotacion_id'] ?? 0);
             $dRs = q($dbmy, 'SELECT td.nombre_tipo FROM dot_dotacion dd JOIN dot_tipo_dotacion td ON td.id=dd.tipo_dotacion_id WHERE dd.id=?', [$did]);
-            if ($dRs->EOF) fail(422, 'Elemento inválido.');
+            if ($dRs->EOF) failTrans($dbmy, 422, 'Elemento inválido.');
             $esEpp = ($dRs->fields['nombre_tipo'] === 'Dotación EPP');
-            q($dbmy, 'INSERT INTO dot_asignaciones_entregas (colaborador_id,dotacion_id,vigencia_id,estado_dotacion,estado_dotacion_epp,observaciones,talla_asignada) VALUES (?,?,?,?,?,?,?)', [$cid, $did, $vid, 'Pendiente', $esEpp ? 'Pendiente' : null, trim((string)($it['observaciones'] ?? '')) ?: $obsGral, trim((string)($it['talla_asignada'] ?? '')) ?: null]);
+            $obsItem = txt($it, 'observaciones', 1000) ?? $obsGral;
+            $tallaItem = txt($it, 'talla_asignada', 50);
+            q($dbmy, 'INSERT INTO dot_asignaciones_entregas (colaborador_id,dotacion_id,vigencia_id,estado_dotacion,estado_dotacion_epp,observaciones,talla_asignada) VALUES (?,?,?,?,?,?,?)', [$cid, $did, $vid, 'Pendiente', $esEpp ? 'Pendiente' : null, $obsItem, $tallaItem]);
         }
         if (!$dbmy->CompleteTrans()) fail(500, 'Error al registrar solicitud.');
         res(201, ['ok' => true, 'message' => 'Solicitud registrada con ' . count($items) . ' elemento(s).', 'creados' => count($items)]);
     }
 
     if ($act === 'resolver_aprobacion') {
+        exigirAprobadorDotacion();
         $est = txt($p, 'estado_dotacion', 50); $mot = txt($p, 'motivo_rechazo', 255);
         $rawIds = $p['ids'] ?? (isset($p['id']) ? [$p['id']] : []);
         if (!is_array($rawIds) || !$rawIds || count($rawIds) > 150 || !in_array($est, ['Aprobado', 'Rechazado', 'Pendiente'], true)) fail(422, 'Datos inválidos.');
@@ -222,10 +313,14 @@ try {
         $ids = array_values(array_unique($ids));
         if ($est === 'Rechazado' && $mot === null) fail(422, 'Indica el motivo de rechazo.');
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $items = rows($dbmy, "SELECT ae.id, ae.colaborador_id, ae.vigencia_id, td.nombre_tipo FROM dot_asignaciones_entregas ae JOIN dot_dotacion dd ON dd.id=ae.dotacion_id JOIN dot_tipo_dotacion td ON td.id=dd.tipo_dotacion_id WHERE ae.id IN ($placeholders)", $ids);
+        $items = rows($dbmy, "SELECT ae.id, ae.colaborador_id, ae.vigencia_id, ae.acta_id, ae.firma, ae.fecha_firma, td.nombre_tipo FROM dot_asignaciones_entregas ae JOIN dot_dotacion dd ON dd.id=ae.dotacion_id JOIN dot_tipo_dotacion td ON td.id=dd.tipo_dotacion_id WHERE ae.id IN ($placeholders)", $ids);
         if (count($items) !== count($ids)) fail(404, 'Solicitud o asignación no encontrada.');
         foreach ($items as $item) {
             if ($item['colaborador_id'] != $items[0]['colaborador_id'] || $item['vigencia_id'] != $items[0]['vigencia_id']) fail(422, 'Los elementos deben pertenecer a la misma solicitud.');
+            if (!empty($item['acta_id']) || !empty($item['firma']) || !empty($item['fecha_firma'])) fail(409, 'El acta firmada no se puede modificar.');
+        }
+        if (!q($dbmy, 'SELECT id FROM dot_actas WHERE colaborador_id=? AND vigencia_id=?', [(int)$items[0]['colaborador_id'], (int)$items[0]['vigencia_id']])->EOF) {
+            fail(409, 'Ya existe un acta firmada para esta vigencia.');
         }
         $tallas = is_array($p['tallas'] ?? null) ? $p['tallas'] : [];
         $dbmy->StartTrans();
@@ -236,23 +331,79 @@ try {
                 [$est, ($item['nombre_tipo'] === 'Dotación EPP') ? $est : null, $talla, txt($p, 'observaciones', 1000), $est === 'Aprobado' ? null : $mot, $itemId]);
         }
         if (!$dbmy->CompleteTrans()) fail(500, 'No se pudo resolver la solicitud.');
+        ransaAuditLog($dbmy, "dotacion_$est", 'ids=' . implode(',', $ids));
         res(200, ['ok' => true, 'message' => count($items) > 1
             ? ($est === 'Aprobado' ? 'Solicitud aprobada.' : 'Solicitud rechazada.')
             : ($est === 'Aprobado' ? 'Dotación aprobada.' : 'Dotación rechazada.')]);
     }
 
     if ($act === 'firmar_acta') {
-        $cid = (int)($p['colaborador_id'] ?? 0); $fid = (int)($p['firma_id'] ?? 0);
-        if ($cid <= 0 || $fid <= 0 || q($dbmy, 'SELECT id FROM firmas WHERE id=?', [$fid])->EOF) fail(422, 'Colaborador o firma inválida.');
-        $aprob = rows($dbmy, "SELECT id, firma FROM dot_asignaciones_entregas WHERE colaborador_id=? AND estado_dotacion='Aprobado'", [$cid]);
-        if (!$aprob) fail(422, 'No hay elementos aprobados para este colaborador.');
-        $ids = array_column(array_filter($aprob, fn($x) => empty($x['firma'])) ?: $aprob, 'id');
-        $cnt = (int)q($dbmy, 'SELECT COUNT(DISTINCT numero_entrega) AS n FROM dot_asignaciones_entregas WHERE colaborador_id=? AND numero_entrega IS NOT NULL', [$cid])->fields['n'];
-        $num = 'ENT-' . str_pad((string)($cnt + 1), 4, '0', STR_PAD_LEFT);
-        $fecha = (new DateTimeImmutable('now', new DateTimeZone('America/Bogota')))->format('Y-m-d H:i:s');
-        $ph = implode(',', array_fill(0, count($ids), '?'));
-        q($dbmy, "UPDATE dot_asignaciones_entregas SET firma=?, fecha_firma=?, numero_entrega=COALESCE(numero_entrega,?) WHERE id IN ($ph)", array_merge(["guardar_firma.php?id=$fid", $fecha, $num], $ids));
-        res(200, ['ok' => true, 'message' => "Acta firmada ($num).", 'acta' => buildActa($dbmy, $cid)]);
+        exigirAprobadorDotacion();
+        $cid = (int)($p['colaborador_id'] ?? 0); $vid = (int)($p['vigencia_id'] ?? 0); $fid = (int)($p['firma_id'] ?? 0);
+        $expectedHash = is_string($p['contenido_hash'] ?? null) ? $p['contenido_hash'] : '';
+        if ($cid <= 0 || $vid <= 0 || $fid <= 0 || !preg_match('/^[a-f0-9]{64}$/', $expectedHash)) {
+            fail(422, 'Colaborador, vigencia, contenido o firma inválida. Recarga el acta.');
+        }
+        $dbmy->StartTrans();
+        try {
+            $c = q($dbmy, 'SELECT id, cedula, nombre FROM dot_colaboradores WHERE id=? FOR UPDATE', [$cid]);
+            if ($c->EOF) failTrans($dbmy, 404, 'Colaborador no encontrado.');
+            $vigencia = q($dbmy, 'SELECT periodo FROM dot_vigencias WHERE id=?', [$vid]);
+            if ($vigencia->EOF) failTrans($dbmy, 404, 'Vigencia no encontrada.');
+            if (!q($dbmy, 'SELECT id FROM dot_actas WHERE colaborador_id=? AND vigencia_id=?', [$cid, $vid])->EOF) {
+                failTrans($dbmy, 409, 'Ya existe un acta para este colaborador y vigencia.');
+            }
+            $aprobados = rows($dbmy, "SELECT id, firma, fecha_firma FROM dot_asignaciones_entregas WHERE colaborador_id=? AND vigencia_id=? AND estado_dotacion='Aprobado' AND acta_id IS NULL FOR UPDATE", [$cid, $vid]);
+            if (!$aprobados) failTrans($dbmy, 422, 'No hay elementos aprobados para esta vigencia.');
+            foreach ($aprobados as $item) {
+                if (!empty($item['firma']) || !empty($item['fecha_firma'])) failTrans($dbmy, 409, 'Una asignación ya tiene datos de firma; no se puede reutilizar.');
+            }
+            $firma = q($dbmy, 'SELECT id, usuario_id, colaborador_id, vigencia_id, snapshot_hash, imagen, imagen_hash, acta_id FROM firmas WHERE id=? FOR UPDATE', [$fid]);
+            if ($firma->EOF || (int)$firma->fields['usuario_id'] !== (int)$_SESSION['id'] ||
+                (int)$firma->fields['colaborador_id'] !== $cid || (int)$firma->fields['vigencia_id'] !== $vid ||
+                $firma->fields['acta_id'] !== null) {
+                failTrans($dbmy, 403, 'La firma no pertenece a este aprobador, colaborador o vigencia.');
+            }
+            $count = (int)q($dbmy, 'SELECT COUNT(DISTINCT numero_entrega) AS n FROM dot_asignaciones_entregas WHERE colaborador_id=? AND numero_entrega IS NOT NULL', [$cid])->fields['n'];
+            $num = 'ENT-' . str_pad((string)($count + 1), 4, '0', STR_PAD_LEFT);
+            $fecha = (new DateTimeImmutable('now', new DateTimeZone('America/Bogota')))->format('Y-m-d H:i:s');
+            $items = cargarItemsActa($dbmy, $cid, $vid);
+            $periodo = (string)$vigencia->fields['periodo'];
+            $contextHash = dotacionHashFirmaContext($c->fields, $vid, $periodo, $items);
+            if (!hash_equals($expectedHash, $contextHash)) {
+                failTrans($dbmy, 409, 'El contenido aprobado cambió. Recarga el acta y captura nuevamente la firma.');
+            }
+            if (!is_string($firma->fields['snapshot_hash']) || !hash_equals($contextHash, (string)$firma->fields['snapshot_hash'])) {
+                failTrans($dbmy, 409, 'La firma se capturó para otro contenido. Recarga el acta y captura nuevamente la firma.');
+            }
+            $imageHash = hash('sha256', (string)$firma->fields['imagen']);
+            if (!is_string($firma->fields['imagen_hash']) || !hash_equals($imageHash, (string)$firma->fields['imagen_hash'])) {
+                failTrans($dbmy, 409, 'La imagen de firma no supera la verificación de integridad.');
+            }
+            $snapshot = dotacionSnapshotActa($c->fields, $vid, $periodo, $num, $fecha, $items);
+            $snapshot['firma_id'] = $fid;
+            $snapshot['firmado_por'] = (int)$_SESSION['id'];
+            $snapshot['firma_sha256'] = $imageHash;
+            $snapshotJson = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+            if ($snapshotJson === false) failTrans($dbmy, 500, 'No se pudo preparar el contenido del acta.');
+            $hash = dotacionHashSnapshot($snapshot);
+            q($dbmy, 'INSERT INTO dot_actas (colaborador_id, vigencia_id, numero_entrega, firma_id, firmado_por, fecha_firma, snapshot_json, hash_acta) VALUES (?,?,?,?,?,?,?,?)',
+                [$cid, $vid, $num, $fid, (int)$_SESSION['id'], $fecha, $snapshotJson, $hash]);
+            $actaId = (int)$dbmy->Insert_ID();
+            q($dbmy, 'UPDATE firmas SET acta_id=? WHERE id=? AND usuario_id=? AND colaborador_id=? AND acta_id IS NULL',
+                [$actaId, $fid, (int)$_SESSION['id'], $cid]);
+            if ((int)$dbmy->Affected_Rows() !== 1) failTrans($dbmy, 409, 'La firma ya fue utilizada.');
+            q($dbmy, "UPDATE dot_asignaciones_entregas SET acta_id=?, firma_usuario_id=?, numero_entrega=?, firma=?, fecha_firma=? WHERE colaborador_id=? AND vigencia_id=? AND estado_dotacion='Aprobado' AND acta_id IS NULL",
+                [$actaId, (int)$_SESSION['id'], $num, 'guardar_firma.php?id=' . $fid, $fecha, $cid, $vid]);
+            if ((int)$dbmy->Affected_Rows() !== count($aprobados)) failTrans($dbmy, 409, 'Las asignaciones cambiaron; no se pudo firmar el acta.');
+            if (!$dbmy->CompleteTrans()) fail(500, 'No se pudo guardar el acta firmada.');
+        } catch (Throwable $e) {
+            $dbmy->FailTrans();
+            $dbmy->CompleteTrans();
+            throw $e;
+        }
+        ransaAuditLog($dbmy, 'firmar_acta', "colab=$cid vig=$vid entrega=$num firma=$fid");
+        res(200, ['ok' => true, 'message' => "Acta firmada ($num).", 'acta' => buildActa($dbmy, $cid, $vid)]);
     }
 
     fail(400, 'Acción no reconocida.');

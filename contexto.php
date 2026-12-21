@@ -95,9 +95,8 @@ if (isset($_GET['fragment']) && $_GET['fragment'] === 'sidebar') {
     <meta name="twitter:title" content="Sales pipeline | CoolAdmin Bootstrap 5 Admin Dashboard"/>
     <meta name="twitter:description" content="Sales pipeline dashboard with deals funnel, top reps, and source attribution."/>
     <meta name="theme-color" content="#009A3F"/>
+    <meta name="csrf-token" content="<?php echo htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8'); ?>"/>
     <link href="css/font-face.css" rel="stylesheet" media="all"/>
-    <link rel="preconnect" href="https://rsms.me/"/>
-    <link rel="stylesheet" href="https://rsms.me/inter/inter.css"/>
     <link href="vendor/fontawesome-7.3.1/css/all.min.css" rel="stylesheet" media="all"/>
     <link href="vendor/bootstrap-5.3.8.min.css" rel="stylesheet" media="all"/>
     <link href="vendor/css-hamburgers/hamburgers.min.css" rel="stylesheet" media="all"/>

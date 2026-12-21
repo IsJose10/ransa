@@ -202,6 +202,7 @@ test('CAPA DE CONEXIÓN: RansaConnection peticiones y carga de fragmentos', asyn
   let requestedUrl = null;
   let requestedMethod = null;
   let requestedBody = null;
+  let requestedHeaders = null;
 
   const ctx = createSandboxContext({
     fetch: async (url, options = {}) => {
@@ -260,17 +261,25 @@ test('CAPA DE CONEXIÓN: RansaConnection peticiones y carga de fragmentos', asyn
       requestedUrl = url;
       requestedMethod = options.method || 'GET';
       requestedBody = options.body;
+      requestedHeaders = options.headers;
       if (requestedMethod === 'POST') {
-        return { ok: true, status: 201, json: async () => ({ ok: true, id: 9, mensaje: 'Firma guardada correctamente.' }) };
+        return { ok: true, status: 201, json: async () => ({ ok: true, id: 9, snapshot_hash: 'a'.repeat(64), mensaje: 'Firma guardada correctamente.' }) };
       }
       return { ok: true, status: 200, json: async () => ({ ok: true, firmas: [{ id: 9, tipo_mime: 'image/png', tamano_bytes: 120, creado_en: '2026-11-26' }] }) };
     }
   });
   vm.runInContext(connectionSrc, firmaCtx);
-  const saved = await firmaCtx.RansaConnection.saveFirma('data:image/png;base64,iVBORw0KGgo=');
+  const saved = await firmaCtx.RansaConnection.saveFirma('data:image/png;base64,iVBORw0KGgo=', 17, 2026, 'a'.repeat(64), 'csrf-test');
   assert.equal(saved.id, 9);
   assert.equal(requestedUrl, 'guardar_firma.php');
   assert.equal(requestedMethod, 'POST');
+  assert.deepEqual(JSON.parse(requestedBody), {
+    firma: 'data:image/png;base64,iVBORw0KGgo=',
+    colaborador_id: 17,
+    vigencia_id: 2026,
+    snapshot_hash: 'a'.repeat(64)
+  });
+  assert.equal(requestedHeaders['X-CSRF-Token'], 'csrf-test');
   const listed = await firmaCtx.RansaConnection.listFirmas();
   assert.equal(listed.firmas.length, 1);
   assert.equal(listed.firmas[0].id, 9);
@@ -293,6 +302,9 @@ test('CAPA DE CONEXIÓN: RansaConnection peticiones y carga de fragmentos', asyn
   const boot = await dotCtx.RansaConnection.getDotacionBootstrap();
   assert.equal(boot.csrf_token, 'tok-123');
   assert.equal(requestedUrl, 'dotacion_api.php?accion=bootstrap');
+
+  await dotCtx.RansaConnection.getActaDotacion(17, 2026);
+  assert.equal(requestedUrl, 'dotacion_api.php?accion=acta&colaborador_id=17&vigencia_id=2026');
 
   await dotCtx.RansaConnection.savePersonalDotacion({ nombre: 'Ana', cedula: '12345' }, 'tok-123');
   assert.equal(requestedUrl, 'dotacion_api.php');

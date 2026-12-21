@@ -28,6 +28,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm audit --audit-level=high
+      - name: Lint PHP files
+        run: |
+          sudo apt-get update && sudo apt-get install -y php-cli
+          find . -maxdepth 2 -name '*.php' -not -path './bases_datos/*' -print0 | xargs -0 -n1 php -l
       - name: Verify committed assets match their sources
         run: |
           git diff --exit-code -- '*.html' css/ vendor/

@@ -2,9 +2,19 @@
 /**
  * Repartición completa de las tablas legadas `personal` y `dotacion`
  * hacia las tablas normalizadas `dot_*`.
- * Idempotente: limpia/resincroniza asignaciones derivadas de `dotacion` si se re-ejecuta con --reset,
- * o completa los registros faltantes sin duplicar colaboradores/catálogos.
+ * Ejecutar solo por consola con `php migrations/repartir_personal_dotacion.php --reset`.
+ * Esta migración trunca tablas de entregas.
  */
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+if (!in_array('--reset', $argv, true)) {
+    fwrite(STDERR, "Esta migración trunca tablas de entregas; ejecútela por consola con --reset.\n");
+    exit(1);
+}
+
 chdir('c:\\xampp1\\htdocs\\ransa');
 include 'conexion_sin.php';
 $dbmy->SetFetchMode(ADODB_FETCH_ASSOC);

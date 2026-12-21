@@ -1,0 +1,8 @@
+Options -Indexes
+
+<FilesMatch "\.(inc|sql|md|json|lock|cjs)$">
+    Require all denied
+</FilesMatch>
+
+RedirectMatch 404 "(?i)(^|/)\.git(/|$)"
+RedirectMatch 404 "(?i)(^|/)(migrations|node_modules|src|test|scripts|docs)(/|$)"
