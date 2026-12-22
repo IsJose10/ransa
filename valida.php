@@ -16,10 +16,10 @@ function rejectLogin(): void
 
 $username = isset($_POST['us']) && is_string($_POST['us']) ? trim($_POST['us']) : '';
 $password = isset($_POST['pa']) && is_string($_POST['pa']) ? $_POST['pa'] : '';
-$rateLimitKey = getenv('RANSA_RATE_LIMIT_KEY');
+$rateLimitKey = getLoginRateLimitKey($isLocalDevelopment);
 $remoteAddress = $_SERVER['REMOTE_ADDR'] ?? '';
 
-if ($rateLimitKey === false || strlen($rateLimitKey) < 32 || !filter_var($remoteAddress, FILTER_VALIDATE_IP)) {
+if ($rateLimitKey === null || !filter_var($remoteAddress, FILTER_VALIDATE_IP)) {
 	error_log('Login security configuration is missing or invalid.');
 	http_response_code(503);
 	exit('El inicio de sesión no está disponible temporalmente.');
@@ -45,7 +45,7 @@ if ($blocked) {
 }
 
 $user = $dbmy->Execute(
-	'SELECT u.id, u.nombre, u.nit, u.email, u.clave,
+	'SELECT u.id, u.nombre, u.nit, u.email, u.clave, u.session_version,
 		EXISTS (
 			SELECT 1 FROM rol r
 			INNER JOIN rol_usuarios ru ON ru.cod_rol = r.id
@@ -71,6 +71,7 @@ if ($passwordHash === '' || !password_verify($password, $passwordHash)) {
 		http_response_code(503);
 		exit('El inicio de sesión no está disponible temporalmente.');
 	}
+	ransaAuditLog($dbmy, 'login_failed', 'account_hash=' . $accountHash);
 	rejectLogin();
 }
 
@@ -84,7 +85,8 @@ $userId = (int) $user->fields['id'];
 if ((int) $user->fields['es_administrador'] === 1) {
 	$email = (string) $user->fields['email'];
 	$from = getenv('RANSA_MAIL_FROM');
-	if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $from === false || !filter_var($from, FILTER_VALIDATE_EMAIL)) {
+	if (!$isLocalDevelopment &&
+		(!filter_var($email, FILTER_VALIDATE_EMAIL) || $from === false || !filter_var($from, FILTER_VALIDATE_EMAIL))) {
 		error_log('No se pudo iniciar el segundo factor: correo del usuario o remitente no configurado.');
 		http_response_code(503);
 		exit('No se pudo iniciar la verificación de seguridad. Contacta al administrador.');
@@ -101,7 +103,7 @@ if ((int) $user->fields['es_administrador'] === 1) {
 	$subject = 'Código de verificación SIAC';
 	$message = "Tu código de verificación es: $code\n\nVence en 5 minutos. Si no solicitaste este código, contacta al administrador.";
 	$headers = "From: SIAC <$from>\r\nContent-Type: text/plain; charset=UTF-8";
-	if (!mail($email, $subject, $message, $headers)) {
+	if (!$isLocalDevelopment && !mail($email, $subject, $message, $headers)) {
 		error_log('No se pudo enviar el segundo factor por correo.');
 		http_response_code(503);
 		exit('No se pudo enviar el código de verificación. Contacta al administrador.');
@@ -115,7 +117,9 @@ if ((int) $user->fields['es_administrador'] === 1) {
 		'attempts' => 0,
 		'csrf' => bin2hex(random_bytes(32)),
 		'email_hash' => hash('sha256', strtolower($email)),
+		'local_code' => $isLocalDevelopment ? $code : '',
 	);
+	ransaAuditLog($dbmy, 'admin_mfa_requested', '', $userId);
 	header('Location: verificar_codigo.php');
 	exit;
 }
@@ -127,7 +131,9 @@ $_SESSION['nit'] = $user->fields['nit'];
 $_SESSION['email'] = $user->fields['email'];
 $_SESSION['autentificado'] = 'SI';
 $_SESSION['ultimoAcceso'] = date('Y-n-j H:i:s');
+$_SESSION['session_version'] = (int) $user->fields['session_version'];
 $_SESSION['csrf'] = bin2hex(random_bytes(32));
+ransaAuditLog($dbmy, 'login_success');
 
 header('Location: contexto.php');
 exit;

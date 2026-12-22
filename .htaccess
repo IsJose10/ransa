@@ -5,4 +5,4 @@ Options -Indexes
 </FilesMatch>
 
 RedirectMatch 404 "(?i)(^|/)\.git(/|$)"
-RedirectMatch 404 "(?i)(^|/)(migrations|node_modules|src|test|scripts|docs)(/|$)"
+RedirectMatch 404 "(?i)(^|/)(bases_datos|migrations|node_modules|src|test|scripts|docs)(/|$)"

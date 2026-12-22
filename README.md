@@ -2,13 +2,9 @@
 
 ## Páginas HTML y plantillas
 
-Las 21 páginas HTML generadas por Pug en la raíz son resultados; no se editan directamente.
-Cada ruta tiene una plantilla de entrada en `src/pug/pages/`. El menú enlaza estas
-rutas, por lo que quitarlas sin retirar también sus enlaces rompería la navegación.
-
-Los archivos HTML de `src/pug/partials/content/` son fragmentos incluidos por esas
-plantillas, no páginas independientes. Los layouts y componentes compartidos están
-en `src/pug/layouts/` y `src/pug/partials/`.
+La página estática `login.html` generada por Pug en la raíz se compila desde
+`src/pug/pages/login.pug` y `src/pug/partials/content/login.html`. No edites
+`login.html` directamente.
 
 Edita la fuente Pug y regenera el HTML:
 
@@ -75,11 +71,10 @@ El panel PHP tiene una cadena de scripts independiente de las páginas Pug:
 | Login y validación visual | `login.html` | `auth-ui.js` + `RansaLogic` | `valida.php` |
 | Colaboradores y dotación | `colaboradores_dotacion.html` | `RansaUI.colaboradores` + `RansaConnection.dotApi()` | `dotacion_api.php` |
 
-`RansaConnection` también contiene llamadas directas para firmas y el endpoint de
-guardado de dotación. Las reglas puras de roles, asociaciones, autenticación,
-búsquedas y dotación están en `logic.js`; la manipulación de DOM y la orquestación
-de eventos están en `ui.js`. El `profile.html` de `src/pug` es una maqueta de la
-plantilla, no el formulario conectado para administrar perfiles del panel PHP.
+`RansaConnection` también contiene llamadas directas para firmas (`guardar_firma.php`)
+y los módulos de dotación (`dotacion_api.php`). Las reglas puras de roles, asociaciones,
+autenticación, búsquedas y dotación están en `logic.js`; la manipulación de DOM y la
+orquestación de eventos están en `ui.js`.
 
 ## Roles y aplicaciones
 
@@ -88,15 +83,15 @@ roles. Por eso, todos los usuarios que comparten un rol reciben las mismas
 aplicaciones de ese rol. `usuario_aplicaciones` permite excepciones por usuario:
 `permitido=0` bloquea una aplicación heredada, `permitido=1` concede una aplicación
 personal y quitar la excepción restaura la herencia. Estas excepciones no modifican
-`rol_aplicaciones`. La relación se creó directamente en la base local; no se guarda
-un archivo SQL o migración en el repositorio. Otros entornos deben provisionar la
-misma relación antes de desplegar este código.
+`rol_aplicaciones`. Las migraciones `migrations/usuario_aplicaciones.sql`,
+`migrations/dot_aplicaciones_independientes.sql` y `migrations/session_version.sql`
+deben ejecutarse antes de desplegar este código en un entorno nuevo.
 
 El módulo `usuarios.php` crea registros en la tabla existente, permite asignar un
 rol inicial y requiere el rol `Administrador`. El acceso está en el menú de cuenta
 y en la pantalla de asociación de usuarios a roles. Las contraseñas nuevas se
-guardan con hash; los accesos heredados en texto plano se verifican de forma
-compatible y se convierten al iniciar sesión.
+guardan con hash y el inicio de sesión solo acepta hashes; convierte las claves
+heredadas mediante el procedimiento de consola descrito abajo antes del despliegue.
 
 Antes de desplegar los controles de permisos, ejecuta una vez
 `migrations/security_roles.sql`. La migración marca el rol Administrador existente
@@ -122,22 +117,51 @@ claves requieren conversión y, tras revisar el respaldo, repite el comando con
 `--apply`. El script solo funciona por consola y no muestra las claves.
 
 Ejecuta también una vez `migrations/login_attempts.sql` antes de habilitar el login
-con bloqueo. Configura `RANSA_RATE_LIMIT_KEY` con al menos 32 caracteres aleatorios.
-Para el segundo factor por correo, configura `RANSA_MAIL_FROM` y el transporte de
-correo saliente de PHP; si el envío no está disponible, los administradores no
-podrán completar el acceso.
+con bloqueo y `migrations/auditoria_seguridad.sql` para persistir los eventos de
+auditoría. En producción, configura `RANSA_RATE_LIMIT_KEY` con al menos 32
+caracteres aleatorios. El segundo factor local muestra el código solo en loopback;
+en producción requiere `RANSA_MAIL_FROM` y el transporte de correo de PHP.
 
-Las rutas web autentificadas requieren HTTPS. `sesion.php` rechaza HTTP y configura
-cookies de sesión `Secure`, `HttpOnly` y `SameSite=Lax`, además de un tiempo de
-inactividad de 30 minutos.
+Las rutas web autentificadas requieren HTTPS en producción. `sesion.php` rechaza HTTP
+(salvo desarrollo local en `localhost`/`127.0.0.1`/`::1` sin proxy ni `RANSA_APP_ENV=production`)
+y configura cookies de sesión `HttpOnly`, `SameSite=Lax` y `Secure` bajo HTTPS, además
+de un tiempo de inactividad de 30 minutos.
 
 ## Configuración de credenciales de base de datos
 
-Configura `RANSA_DB_USER` y `RANSA_DB_PASSWORD` en el entorno del proceso PHP; ambos
-son obligatorios y no deben guardarse en el repositorio. Opcionalmente, define
-`RANSA_DB_HOST` y `RANSA_DB_NAME` (por defecto, `localhost` y `demo`). En Apache o
-PHP-FPM, configura estas variables en el entorno del servicio o del pool y reinicia
-el servicio para que PHP las reciba. Si una credencial se versionó alguna vez,
-trátala como comprometida: rótala en todos los entornos y coordina una limpieza del
-historial con quienes usan el repositorio; cambiar la visibilidad del repositorio no
-revoca copias o clones previos.
+Fuera del desarrollo local, configura `RANSA_DB_USER` y `RANSA_DB_PASSWORD` en el
+entorno del proceso PHP; no los guardes en el repositorio. Opcionalmente, define `RANSA_DB_HOST` y
+`RANSA_DB_NAME` (por defecto, `localhost` y `demo`). Para trabajar en XAMPP desde
+`localhost` o `127.0.0.1`, sin proxy y fuera de producción, la aplicación conserva
+los valores locales históricos: usuario `root`, contraseña vacía y base `demo`.
+No se activa desde consola ni desde otros equipos. Si tu base local usa otros valores,
+o al desplegar, configura las variables en el entorno de Apache o PHP-FPM. En XAMPP
+para Windows puedes agregarlas al `apache/conf/httpd.conf` de tu instalación:
+
+La conexión ahora se configura desde `conexion_sin.php`; `bases_datos/usb_defglobales.inc`
+es un archivo local ignorado por Git y ya no es necesario para ejecutar la aplicación.
+
+```apache
+SetEnv RANSA_APP_ENV production
+SetEnv RANSA_DB_HOST localhost
+SetEnv RANSA_DB_USER usuario_de_produccion
+SetEnv RANSA_DB_PASSWORD cambiar_por_una_clave_segura
+SetEnv RANSA_DB_NAME base_de_produccion
+SetEnv RANSA_MAIL_FROM no-reply@tu-dominio
+SetEnv RANSA_RATE_LIMIT_KEY "reemplazar-por-una-clave-aleatoria-de-64-caracteres"
+```
+
+La clave de limitación de producción debe ser aleatoria y tener al menos 32 caracteres;
+puedes generarla con `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`. En local,
+el límite de intentos sigue activo y el código MFA se muestra en la página de
+verificación solo por loopback. Establece siempre `RANSA_APP_ENV=production` en
+producción. Para usar HTTP en desarrollo, abre el sistema como
+`http://localhost/ransa` o `http://127.0.0.1/ransa`; el acceso por IP de red sigue
+requiriendo HTTPS.
+
+En Apache o PHP-FPM, configura estas variables en el entorno del servicio o del pool
+y reinicia el servicio para que PHP las reciba. `SetEnv` en Apache solo aplica a las
+peticiones web, no a comandos PHP ejecutados en consola. Si una credencial se
+versionó alguna vez, trátala como comprometida: rótala en todos los entornos y
+coordina una limpieza del historial con quienes usan el repositorio; cambiar la
+visibilidad del repositorio no revoca copias o clones previos.

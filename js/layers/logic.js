@@ -145,8 +145,11 @@
       }
       if (!claveNueva) {
         errors.push('La nueva contraseña es requerida.');
-      } else if (claveNueva.length < 4) {
-        errors.push('La nueva contraseña debe tener al menos 4 caracteres.');
+      } else {
+        const len = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(claveNueva).length : claveNueva.length;
+        if (len < 12 || len > 72) {
+          errors.push('La nueva contraseña debe tener entre 12 y 72 caracteres.');
+        }
       }
       if (!claveConfirmar) {
         errors.push('La confirmación de contraseña es requerida.');
@@ -169,7 +172,7 @@
     validateLogin(credentials = {}) {
       const errors = [];
       const username = typeof credentials.us === 'string' ? credentials.us.trim() : '';
-      const password = typeof credentials.pa === 'string' ? credentials.pa.trim() : '';
+      const password = typeof credentials.pa === 'string' ? credentials.pa : '';
 
       if (!username) {
         errors.push('Por favor ingrese su nombre de usuario.');
@@ -255,7 +258,8 @@
       const errors = [];
       if (!data.usuario || data.usuario.length > 200) errors.push('El usuario es obligatorio y no debe superar 200 caracteres.');
       if (!data.nombre || data.nombre.length > 200) errors.push('El nombre es obligatorio y no debe superar 200 caracteres.');
-      if (!data.clave || data.clave.length < 4) errors.push('La contraseña debe tener al menos 4 caracteres.');
+      const claveLen = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(String(data.clave || '')).length : String(data.clave || '').length;
+      if (!data.clave || claveLen < 12 || claveLen > 72) errors.push('La contraseña debe tener entre 12 y 72 caracteres.');
       if (!data.tipo_identificacion || data.tipo_identificacion.length > 500) errors.push('El tipo de identificación es obligatorio y no debe superar 500 caracteres.');
       if (!data.nit || data.nit.length > 500) errors.push('El número de identificación es obligatorio y no debe superar 500 caracteres.');
       if (data.email && (data.email.length > 500 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))) errors.push('El correo electrónico no es válido.');

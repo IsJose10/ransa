@@ -15,7 +15,7 @@ function responderFirma(int $status, array $data): void
 }
 
 $applicationAccess = ransaHasApplicationAccess($dbmy, $_SESSION['id'] ?? 0, [
-    'colaboradores_dotacion.html', 'dot_personal.html', 'dot_laboral.html', 'dot_solicitud.html', 'dot_aprobacion.html', 'dot_acta.html'
+    'colaboradores_dotacion.html', 'dot_acta.html'
 ]);
 if ($applicationAccess === null) {
     error_log('[guardar_firma] No se pudieron verificar los permisos de la aplicación.');

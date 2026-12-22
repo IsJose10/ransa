@@ -4,6 +4,8 @@ header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/conexion.php';
 require_once __DIR__ . '/dotacion_integridad.php';
 
+const DOT_TALLAS = ['S', 'M', 'L', 'XL', 'XXL', '28', '30', '32', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', 'Única'];
+
 $dbmy->SetFetchMode(ADODB_FETCH_ASSOC);
 $dbmy->Execute('SET NAMES utf8mb4');
 
@@ -113,14 +115,25 @@ function buildActa($db, int $cid, int $vid): array {
     return ['colaborador' => $snapshot['colaborador'], 'vigencia_id' => $vid, 'periodo' => $snapshot['periodo'], 'firmado_por' => $firmadoPor, 'tallas_resumen' => $tallas ? implode(', ', $tallas) : 'Sin especificar', 'dotacion_ley' => $ley, 'dotacion_epp' => $epp, 'firma_url' => $firmaUrl, 'fecha_firma' => $fechaFirma, 'numero_entrega' => $num, 'hash_acta' => $hash, 'contenido_hash' => $contenidoHash];
 }
 
-$applicationAccess = ransaHasApplicationAccess($dbmy, $_SESSION['id'] ?? 0, [
-    'colaboradores_dotacion.html', 'dot_personal.html', 'dot_laboral.html', 'dot_solicitud.html', 'dot_aprobacion.html', 'dot_acta.html'
-]);
-if ($applicationAccess === null) {
-    error_log('[dotacion_api] No se pudieron verificar los permisos de la aplicación.');
-    fail(500, 'No se pudieron verificar los permisos.');
+function exigirAplicacionDotacion($applicationUrl): void {
+    global $dbmy;
+    $access = ransaHasApplicationAccess($dbmy, $_SESSION['id'] ?? 0, $applicationUrl);
+    if ($access === null) {
+        error_log('[dotacion_api] No se pudieron verificar los permisos de la aplicación.');
+        fail(500, 'No se pudieron verificar los permisos.');
+    }
+    if ($access !== true) fail(403, 'No tienes permiso para esta acción de dotación.');
 }
-if ($applicationAccess !== true) fail(403, 'No tienes permiso para acceder al módulo de dotación.');
+
+function urlVistaDotacion(string $vista): string {
+    return [
+        'personal' => 'dot_personal.html',
+        'laboral' => 'dot_laboral.html',
+        'solicitud' => 'dot_solicitud.html',
+        'aprobacion' => 'dot_aprobacion.html',
+        'acta' => 'dot_acta.html',
+    ][$vista] ?? 'colaboradores_dotacion.html';
+}
 
 function exigirAprobadorDotacion(): void {
     global $dbmy;
@@ -138,6 +151,9 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 try {
     if ($method === 'GET') {
         $act = $_GET['accion'] ?? 'bootstrap';
+        if ($act === 'bootstrap' || $act === 'colaborador') {
+            exigirAplicacionDotacion(urlVistaDotacion((string)($_GET['vista'] ?? '')));
+        }
         if ($act === 'bootstrap') {
             res(200, ['ok' => true, 'csrf_token' => $_SESSION['colaboradores_dotacion_csrf'], 'catalogos' => [
                 'generos' => colList($dbmy, 'SELECT DISTINCT genero FROM dot_colaboradores WHERE genero IS NOT NULL', ['FEMENINO', 'MASCULINO']),
@@ -160,7 +176,7 @@ try {
                 'elementos_dotacion' => rows($dbmy, 'SELECT d.id, d.tipo_dotacion_id, t.nombre_tipo, d.nombre_elemento FROM dot_dotacion d JOIN dot_tipo_dotacion t ON t.id=d.tipo_dotacion_id ORDER BY t.id, d.nombre_elemento'),
                 'vigencias' => rows($dbmy, 'SELECT id, periodo, estado_vigencia FROM dot_vigencias ORDER BY id DESC'),
                 'colaboradores' => rows($dbmy, 'SELECT id, cedula, nombre, genero, nacimiento FROM dot_colaboradores ORDER BY nombre'),
-                'tallas' => ['S', 'M', 'L', 'XL', 'XXL', '28', '30', '32', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', 'Única'],
+                'tallas' => DOT_TALLAS,
             ]]);
         }
         if ($act === 'colaborador') {
@@ -172,6 +188,8 @@ try {
             res(200, ['ok' => true, 'colaborador' => $rs->fields, 'info_laboral' => $lab->EOF ? null : $lab->fields]);
         }
         if ($act === 'aprobaciones') {
+            exigirAplicacionDotacion(['colaboradores_dotacion.html', 'dot_aprobacion.html']);
+            exigirAprobadorDotacion();
             $qTxt = trim((string)($_GET['q'] ?? '')); $est = trim((string)($_GET['estado'] ?? ''));
             $w = []; $p = [];
             if ($qTxt !== '') {
@@ -226,6 +244,8 @@ try {
             res(200, ['ok' => true, 'kpis' => $kpis, 'solicitudes' => array_values($solicitudes)]);
         }
         if ($act === 'acta') {
+            exigirAplicacionDotacion(['colaboradores_dotacion.html', 'dot_acta.html']);
+            exigirAprobadorDotacion();
             $cid = (int)($_GET['colaborador_id'] ?? 0); $vid = (int)($_GET['vigencia_id'] ?? 0);
             if ($cid <= 0 || $vid <= 0) fail(400, 'Selecciona colaborador y vigencia.');
             res(200, ['ok' => true, 'acta' => buildActa($dbmy, $cid, $vid)]);
@@ -240,6 +260,7 @@ try {
     $act = (string)($p['accion'] ?? '');
 
     if ($act === 'guardar_personal') {
+        exigirAplicacionDotacion(['colaboradores_dotacion.html', 'dot_personal.html']);
         $id = (int)($p['id'] ?? 0); $ced = txt($p, 'cedula', 20); $nom = txt($p, 'nombre', 150);
         if (!$ced || !$nom) fail(422, 'Nombre y cédula son obligatorios.');
         $gen = txt($p, 'genero', 20); $nac = fecha($p, 'nacimiento');
@@ -253,6 +274,7 @@ try {
     }
 
     if ($act === 'guardar_laboral') {
+        exigirAplicacionDotacion(['colaboradores_dotacion.html', 'dot_laboral.html']);
         $cid = (int)($p['colaborador_id'] ?? 0);
         if ($cid <= 0 || q($dbmy, 'SELECT id FROM dot_colaboradores WHERE id=?', [$cid])->EOF) fail(422, 'Selecciona un colaborador válido.');
         $av = [txt($p, 'gerencia', 100), txt($p, 'proceso', 100), txt($p, 'cargo', 100), txt($p, 'funcion', 500), txt($p, 'centro_costo', 50), txt($p, 'nombre_centro_costo', 150), txt($p, 'tipo_costo', 50)];
@@ -275,25 +297,30 @@ try {
     }
 
     if ($act === 'guardar_solicitud') {
+        exigirAplicacionDotacion(['colaboradores_dotacion.html', 'dot_solicitud.html']);
         $cid = (int)($p['colaborador_id'] ?? 0); $vid = (int)($p['vigencia_id'] ?? 0); $items = $p['items'] ?? [];
-        if ($cid <= 0 || $vid <= 0 || !is_array($items) || !$items) fail(422, 'Faltan datos para la solicitud.');
+        if ($cid <= 0 || $vid <= 0 || !is_array($items) || !$items || count($items) > 100) fail(422, 'Faltan datos válidos para la solicitud.');
         $dbmy->StartTrans();
         if (q($dbmy, 'SELECT id FROM dot_colaboradores WHERE id=? FOR UPDATE', [$cid])->EOF ||
-            q($dbmy, 'SELECT id FROM dot_vigencias WHERE id=?', [$vid])->EOF) {
-            failTrans($dbmy, 422, 'Selecciona un colaborador y una vigencia válidos.');
+            q($dbmy, "SELECT id FROM dot_vigencias WHERE id=? AND UPPER(estado_vigencia)='ACTIVA' FOR UPDATE", [$vid])->EOF) {
+            failTrans($dbmy, 422, 'Selecciona un colaborador y una vigencia activa.');
         }
         if (!q($dbmy, 'SELECT id FROM dot_actas WHERE colaborador_id=? AND vigencia_id=?', [$cid, $vid])->EOF) {
             failTrans($dbmy, 409, 'Ya existe un acta firmada para este colaborador y vigencia.');
         }
         $obsGral = txt($p, 'observaciones', 1000);
+        $seenItems = [];
         foreach ($items as $it) {
             if (!is_array($it)) failTrans($dbmy, 422, 'Formato de elemento inválido.');
             $did = (int)($it['dotacion_id'] ?? 0);
+            if ($did <= 0 || isset($seenItems[$did])) failTrans($dbmy, 422, 'Elemento inválido o repetido.');
+            $seenItems[$did] = true;
             $dRs = q($dbmy, 'SELECT td.nombre_tipo FROM dot_dotacion dd JOIN dot_tipo_dotacion td ON td.id=dd.tipo_dotacion_id WHERE dd.id=?', [$did]);
             if ($dRs->EOF) failTrans($dbmy, 422, 'Elemento inválido.');
             $esEpp = ($dRs->fields['nombre_tipo'] === 'Dotación EPP');
             $obsItem = txt($it, 'observaciones', 1000) ?? $obsGral;
             $tallaItem = txt($it, 'talla_asignada', 50);
+            if ($tallaItem !== null && !in_array($tallaItem, DOT_TALLAS, true)) failTrans($dbmy, 422, 'La talla seleccionada no es válida.');
             q($dbmy, 'INSERT INTO dot_asignaciones_entregas (colaborador_id,dotacion_id,vigencia_id,estado_dotacion,estado_dotacion_epp,observaciones,talla_asignada) VALUES (?,?,?,?,?,?,?)', [$cid, $did, $vid, 'Pendiente', $esEpp ? 'Pendiente' : null, $obsItem, $tallaItem]);
         }
         if (!$dbmy->CompleteTrans()) fail(500, 'Error al registrar solicitud.');
@@ -301,6 +328,7 @@ try {
     }
 
     if ($act === 'resolver_aprobacion') {
+        exigirAplicacionDotacion(['colaboradores_dotacion.html', 'dot_aprobacion.html']);
         exigirAprobadorDotacion();
         $est = txt($p, 'estado_dotacion', 50); $mot = txt($p, 'motivo_rechazo', 255);
         $rawIds = $p['ids'] ?? (isset($p['id']) ? [$p['id']] : []);
@@ -338,6 +366,7 @@ try {
     }
 
     if ($act === 'firmar_acta') {
+        exigirAplicacionDotacion(['colaboradores_dotacion.html', 'dot_acta.html']);
         exigirAprobadorDotacion();
         $cid = (int)($p['colaborador_id'] ?? 0); $vid = (int)($p['vigencia_id'] ?? 0); $fid = (int)($p['firma_id'] ?? 0);
         $expectedHash = is_string($p['contenido_hash'] ?? null) ? $p['contenido_hash'] : '';

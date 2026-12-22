@@ -1,5 +1,10 @@
 <?php
-include ("conexion.php");
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+	http_response_code(405);
+	exit;
+}
+
+require_once __DIR__ . '/conexion.php';
 
 function userError($message)
 {
@@ -13,18 +18,15 @@ if ($administrador !== true) {
 		? 'No se pudo verificar el rol Administrador.'
 		: 'Solo un usuario con el rol Administrador puede crear usuarios.');
 }
-if (empty($_SESSION['csrf_usuario']) || !isset($_REQUEST['csrf_token']) ||
-	!hash_equals($_SESSION['csrf_usuario'], (string) $_REQUEST['csrf_token'])) {
-	userError('La sesión del formulario venció. Vuelva a abrir el formulario.');
-}
+ransaRequirePostCsrf('csrf_usuario');
 
-$usuario = isset($_REQUEST['usuario']) ? trim($_REQUEST['usuario']) : '';
-$nombre = isset($_REQUEST['nombre']) ? trim($_REQUEST['nombre']) : '';
-$clave = isset($_REQUEST['clave']) ? (string) $_REQUEST['clave'] : '';
-$tipo = isset($_REQUEST['tipo_identificacion']) ? trim($_REQUEST['tipo_identificacion']) : '';
-$nit = isset($_REQUEST['nit']) ? trim($_REQUEST['nit']) : '';
-$email = isset($_REQUEST['email']) ? trim($_REQUEST['email']) : '';
-$rol_raw = isset($_REQUEST['rol']) ? trim($_REQUEST['rol']) : '';
+$usuario = isset($_POST['usuario']) ? trim($_POST['usuario']) : '';
+$nombre = isset($_POST['nombre']) ? trim($_POST['nombre']) : '';
+$clave = isset($_POST['clave']) ? (string) $_POST['clave'] : '';
+$tipo = isset($_POST['tipo_identificacion']) ? trim($_POST['tipo_identificacion']) : '';
+$nit = isset($_POST['nit']) ? trim($_POST['nit']) : '';
+$email = isset($_POST['email']) ? trim($_POST['email']) : '';
+$rol_raw = isset($_POST['rol']) ? trim($_POST['rol']) : '';
 $rol = $rol_raw === '' ? 0 : filter_var($rol_raw, FILTER_VALIDATE_INT);
 
 if (!$usuario || strlen($usuario) > 200 || !$nombre || strlen($nombre) > 200 ||
@@ -67,6 +69,7 @@ if ($id_usuario <= 0 || ($rol > 0 && !$dbmy->Execute("insert into rol_usuarios(c
 	userError('No se pudo guardar el usuario con su rol inicial.');
 }
 $dbmy->CommitTrans();
+ransaAuditLog($dbmy, 'usuario_creado', 'id=' . $id_usuario);
 unset($_SESSION['csrf_usuario']);
 
 echo '<div data-ransa-server-response data-ransa-type="success" data-ransa-message="Usuario creado correctamente" data-ransa-reload="apli_roles.php" data-ransa-params="' .

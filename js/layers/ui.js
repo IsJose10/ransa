@@ -290,7 +290,7 @@
           RansaUI.notify('warning', validation.errors.join(' '));
           if (!clave_actual && claveActualInput) {
             claveActualInput.focus();
-          } else if ((!clave_nueva || clave_nueva.length < 4) && claveNuevaInput) {
+          } else if ((!clave_nueva || clave_nueva.length < 12) && claveNuevaInput) {
             claveNuevaInput.focus();
           } else if (claveConfirmarInput) {
             claveConfirmarInput.focus();
@@ -423,7 +423,7 @@
           if (colab) {
             [['#pers-id', colab.id], ['#pers-nombre', colab.nombre], ['#pers-cedula', colab.cedula], ['#pers-genero', colab.genero],
              ['#pers-nacimiento', colab.nacimiento], ['#pers-edad', Logic().calculateAgeFromBirthdate(colab.nacimiento || '')],
-             ['#global-colaborador-select', colab.id], ['#acta-colaborador-select', colab.id]].forEach(([s, v]) => { const e = q(s); if (e) e.value = v || ''; });
+             ['#acta-colaborador-select', colab.id]].forEach(([s, v]) => { const e = q(s); if (e) e.value = v || ''; });
             if (lab !== undefined) {
               ['ingreso', 'cargo', 'tipo_contrato', 'agencia', 'estado', 'jefe_inmediato_id', 'gerencia', 'centro_costo', 'nombre_centro_costo', 'tipo_costo', 'empresa', 'plataforma', 'proceso', 'funcion', 'motivo_retiro'].forEach((k) => {
                 const e = q(`#form-laboral [name="${k}"]`);
@@ -504,10 +504,10 @@
 
         const cargarActa = async (id, vigenciaId) => {
           const cid = Number(id || q('#acta-colaborador-select')?.value || colab?.id || 0);
-          const state = standalone ? {} : this.getState();
+          const state = this.getState();
           const vid = Number(vigenciaId || q('#acta-vigencia-select')?.value || state.vigenciaId || 0);
           if (!cid || !vid) return renderActa({ colaborador: {}, periodo: '—', tallas_resumen: '—', dotacion_ley: [], dotacion_epp: [] });
-          if (!standalone) this.setState({ colabId: cid, vigenciaId: vid });
+          this.setState({ colabId: cid, vigenciaId: vid });
           try {
             renderActa((await Connection().getActaDotacion(cid, vid)).acta);
             await cargarFirmas();
@@ -537,17 +537,13 @@
               motivo_rechazo: mot,
               vigencia_id: Number(vid)
             }, csrf);
-            if (standalone) {
-              RansaUI.notify('success', r.message);
-              await cargarAprobaciones();
-              return;
-            }
             if (est === 'Aprobado') {
               this.setState({ colabId: Number(cid), vigenciaId: Number(vid) });
               if (q('#acta-colaborador-select')) q('#acta-colaborador-select').value = String(cid);
               if (q('#acta-vigencia-select')) q('#acta-vigencia-select').value = String(vid);
               RansaUI.notify('success', 'Dotación aprobada. Redirigiendo a Firma y Acta...');
               if (mod === 'aprobacion') return go('dot_acta.html');
+              if (standalone) return await cargarAprobaciones();
               await loadColab(cid); activateTab('panel-acta'); return;
             }
             RansaUI.notify('info', r.message); await cargarAprobaciones();
@@ -624,7 +620,7 @@
         };
         const saveCanvas = async () => {
           if (!hasSig) throw new Error('Primero dibuja una firma.');
-          const state = standalone ? {} : this.getState();
+          const state = this.getState();
           const cid = Number(q('#acta-colaborador-select')?.value || colab?.id || state.colabId || 0);
           const vid = Number(q('#acta-vigencia-select')?.value || state.vigenciaId || 0);
           if (!cid || !vid) throw new Error('Selecciona colaborador y vigencia antes de guardar la firma.');
@@ -660,7 +656,7 @@
           msgSig(`Firma #${sigId} seleccionada.`, '#16a34a');
         });
         q('#btn-firmar-acta')?.addEventListener('click', async () => {
-          const state = standalone ? {} : this.getState();
+          const state = this.getState();
           const cid = Number(q('#acta-colaborador-select')?.value || colab?.id || state.colabId || 0);
           const vid = Number(q('#acta-vigencia-select')?.value || state.vigenciaId || 0);
           if (!cid || !vid || !actaContentHash) return RansaUI.notify('warning', 'Selecciona colaborador, vigencia y carga el acta.');
@@ -700,7 +696,7 @@
         q('#btn-volver-aprobacion')?.addEventListener('click', () => go('dot_aprobacion.html'));
         q('#acta-colaborador-select')?.addEventListener('change', (e) => loadColab(e.target.value));
         q('#acta-vigencia-select')?.addEventListener('change', (e) => {
-          if (!standalone) this.setState({ vigenciaId: Number(e.target.value) || null });
+          this.setState({ vigenciaId: Number(e.target.value) || null });
           cargarActa();
         });
         q('#btn-cargar-acta')?.addEventListener('click', () => cargarActa());
@@ -770,12 +766,13 @@
           });
           fillSel(q('#sol-vigencia'), (cat.vigencias || []).map((v) => ({ value: v.id, label: `${v.periodo} (${v.estado_vigencia})` })), null);
           fillSel(q('#acta-colaborador-select'), (cat.colaboradores || []).map((c) => ({ value: c.id, label: `${c.nombre} · ${c.cedula}` })), 'Seleccionar colaborador...');
-          fillSel(q('#acta-vigencia-select'), (cat.vigencias || []).map((v) => ({ value: v.id, label: `${v.periodo} (${v.estado_vigencia})` })), 'Seleccionar vigencia...', standalone ? '' : this.getState().vigenciaId || '');
+          const st = this.getState();
+          const useState = !standalone || mod === 'acta';
+          fillSel(q('#acta-vigencia-select'), (cat.vigencias || []).map((v) => ({ value: v.id, label: `${v.periodo} (${v.estado_vigencia})` })), 'Seleccionar vigencia...', useState ? st.vigenciaId || '' : '');
           fillSel(q('#sol-talla-default'), cat.tallas || [], 'Definir en aprobación...');
           renderCatalogo();
 
-          const st = standalone ? {} : this.getState();
-          if (!standalone && st.colabId && mod !== 'aprobacion') await loadColab(st.colabId, true);
+          if (useState && st.colabId && mod !== 'aprobacion') await loadColab(st.colabId, true);
           else if (mod === 'acta') { prepCanvas(); await cargarActa(); }
           if (mod === 'aprobacion') {
             if (st.aprobQuery && q('#aprob-search')) { q('#aprob-search').value = st.aprobQuery; this.setState({ aprobQuery: '' }); }

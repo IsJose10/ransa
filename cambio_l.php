@@ -40,7 +40,7 @@ if ($hash === false) {
 }
 
 $dbmy->beginTrans();
-$q = 'UPDATE usuarios SET clave = ? WHERE id = ?';
+$q = 'UPDATE usuarios SET clave = ?, session_version = session_version + 1 WHERE id = ?';
 
 if (!$dbmy->Execute($q, array($hash, $id)))
 {
@@ -49,8 +49,12 @@ if (!$dbmy->Execute($q, array($hash, $id)))
 	die();
 	exit();
 }
+$verRs = $dbmy->Execute('SELECT session_version FROM usuarios WHERE id = ? LIMIT 1', array($id));
 $dbmy->CommitTrans();
 session_regenerate_id(true);
+if ($verRs && !$verRs->EOF) {
+	$_SESSION['session_version'] = (int) $verRs->fields['session_version'];
+}
 $_SESSION['csrf'] = bin2hex(random_bytes(32));
 ransaAuditLog($dbmy, 'cambio_clave', "user=$id");
 

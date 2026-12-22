@@ -9,34 +9,33 @@ if ($administrador !== true) {
 	echo '<div data-ransa-server-response data-ransa-type="error" data-ransa-message="' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '"></div>';
 	exit;
 }
-if (empty($_SESSION['csrf_aplicaciones']) || !isset($_REQUEST['csrf_token']) ||
-	!hash_equals($_SESSION['csrf_aplicaciones'], (string) $_REQUEST['csrf_token'])) {
-	echo '<div data-ransa-server-response data-ransa-type="error" data-ransa-message="La sesión del formulario venció. Vuelva a consultar el usuario."></div>';
-	exit;
-}
+ransaRequirePostCsrf('csrf_aplicaciones');
 
-$op = isset($_REQUEST['op']) ? strtoupper(trim($_REQUEST['op'])) : '';
-$user = isset($_REQUEST['cod_usuario']) ? (int) $_REQUEST['cod_usuario'] : 0;
-$app = isset($_REQUEST['cod_aplicacion']) ? (int) $_REQUEST['cod_aplicacion'] : 0;
-$allowed = isset($_REQUEST['permitido']) ? (string) $_REQUEST['permitido'] : '';
-if (!in_array($op, array('S', 'D'), true) || $user <= 0 || $app <= 0 ||
+$op = isset($_POST['op']) && is_string($_POST['op']) ? strtoupper(trim($_POST['op'])) : '';
+$user = filter_input(INPUT_POST, 'cod_usuario', FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+$app = filter_input(INPUT_POST, 'cod_aplicacion', FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+$allowedRaw = $_POST['permitido'] ?? null;
+$allowed = is_scalar($allowedRaw) ? trim((string) $allowedRaw) : '';
+if (!in_array($op, array('S', 'D'), true) || !$user || !$app ||
 	($op === 'S' && !in_array($allowed, array('0', '1'), true))) {
+	http_response_code(422);
 	echo '<div data-ransa-server-response data-ransa-type="error" data-ransa-message="Los datos del permiso individual no son válidos."></div>';
 	exit;
 }
 
 $dbmy->beginTrans();
-$query = $op === 'S'
-	? "insert into usuario_aplicaciones(cod_usuario,cod_aplicacion,permitido) values($user,$app,$allowed) on duplicate key update permitido=values(permitido)"
-	: "delete from usuario_aplicaciones where cod_usuario=$user and cod_aplicacion=$app";
-if (!$dbmy->Execute($query)) {
+$ok = $op === 'S'
+	? $dbmy->Execute('INSERT INTO usuario_aplicaciones (cod_usuario, cod_aplicacion, permitido) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE permitido = VALUES(permitido)', array((int) $user, (int) $app, (int) $allowed))
+	: $dbmy->Execute('DELETE FROM usuario_aplicaciones WHERE cod_usuario = ? AND cod_aplicacion = ?', array((int) $user, (int) $app));
+if (!$ok) {
 	$dbmy->RollbackTrans();
 	echo '<div data-ransa-server-response data-ransa-type="error" data-ransa-message="No se pudo actualizar el permiso de aplicación."></div>';
 	exit;
 }
 $dbmy->CommitTrans();
+ransaAuditLog($dbmy, 'usuario_aplicaciones_' . $op, "user=$user app=$app allowed=$allowed");
 
-$refresh = (int) $_SESSION['id'] === $user ? ' data-ransa-refresh-sidebar="true"' : '';
+$refresh = (int) $_SESSION['id'] === (int) $user ? ' data-ransa-refresh-sidebar="true"' : '';
 echo '<div data-ransa-server-response data-ransa-type="success" data-ransa-message="Aplicaciones del usuario actualizadas" data-ransa-reload="apli_roles.php" data-ransa-params="' .
-	htmlspecialchars(json_encode(array('rol' => $user)), ENT_QUOTES, 'UTF-8') . '"' . $refresh . '></div>';
+	htmlspecialchars(json_encode(array('rol' => (int) $user)), ENT_QUOTES, 'UTF-8') . '"' . $refresh . '></div>';
 ?>

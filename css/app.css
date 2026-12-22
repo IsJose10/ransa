@@ -4614,7 +4614,7 @@ body.app .inbox-stat__value {
   }
 }
 /* ============================================================================
-   Card showcase patterns (used by card.html)
+   Shared card component patterns
    ============================================================================ */
 /* Profile / team member card */
 body.app .profile-card {

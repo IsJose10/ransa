@@ -4,6 +4,13 @@ function hashLoginSubject(string $type, string $value, string $key): string
 	return hash_hmac('sha256', $type . ':' . $value, $key);
 }
 
+function getLoginRateLimitKey(bool $localDevelopment): ?string
+{
+	$key = getenv('RANSA_RATE_LIMIT_KEY');
+	if ($key !== false && strlen($key) >= 32) return $key;
+	return $localDevelopment ? hash('sha256', 'ransa-local-rate-limit:' . __DIR__) : null;
+}
+
 function areLoginSubjectsBlocked($dbmy, array $subjects): ?bool
 {
 	$conditions = [];

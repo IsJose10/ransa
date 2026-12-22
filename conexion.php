@@ -19,33 +19,19 @@ if ((strtotime($ahora) - strtotime($fechaGuardada)) >= $tiempo_sesion) {
 $_SESSION['ultimoAcceso'] = $ahora;
 $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
 
-$activeUser = $dbmy->Execute('SELECT estado FROM usuarios WHERE id = ? LIMIT 1', array((int) $_SESSION['id']));
+$activeUser = $dbmy->Execute('SELECT estado, session_version FROM usuarios WHERE id = ? LIMIT 1', array((int) $_SESSION['id']));
 if (!$activeUser) {
 	error_log('No se pudo verificar el estado de la cuenta autenticada.');
 	http_response_code(503);
 	exit('No se pudo verificar el estado de la cuenta.');
 }
-if ($activeUser->EOF || (int) $activeUser->fields['estado'] !== 1) {
+if ($activeUser->EOF || (int) $activeUser->fields['estado'] !== 1 ||
+	(int) ($_SESSION['session_version'] ?? 0) !== (int) $activeUser->fields['session_version']) {
 	$_SESSION = array();
 	session_unset();
 	session_destroy();
 	header('Location: login.html?status=session');
 	exit;
-}
-
-function ransaAuditLog($dbmy, string $accion, string $detalle = ''): void
-{
-	$uid = (int) ($_SESSION['id'] ?? 0);
-	$ip = $_SERVER['REMOTE_ADDR'] ?? '';
-	error_log("[SIAC_AUDIT] user=$uid ip=$ip action=$accion detail=$detalle");
-	try {
-		@$dbmy->Execute(
-			'INSERT INTO auditoria_seguridad (usuario_id, accion, detalle, ip_origen) VALUES (?, ?, ?, ?)',
-			array($uid > 0 ? $uid : null, substr($accion, 0, 80), substr($detalle, 0, 255), substr($ip, 0, 45))
-		);
-	} catch (Throwable $e) {
-		// No interrumpir flujo si la tabla aún no fue migrada
-	}
 }
 
 function ransaRequirePostCsrf(string $sessionKey = 'csrf', bool $json = false): void

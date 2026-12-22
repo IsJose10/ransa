@@ -121,7 +121,7 @@ test('CAPA DE LÓGICA: RansaLogic validaciones y normalización de datos', () =>
   // 4. Validación de Login
   const loginValid = RansaLogic.validateLogin({ us: 'admin', pa: 'secret123' });
   assert.equal(loginValid.isValid, true);
-
+  assert.equal(RansaLogic.validateLogin({ us: 'admin', pa: '   ' }).isValid, true);
   const loginInvalid = RansaLogic.validateLogin({ us: '', pa: '' });
   assert.equal(loginInvalid.isValid, false);
 
@@ -149,8 +149,11 @@ test('CAPA DE LÓGICA: RansaLogic validaciones y normalización de datos', () =>
     tipo_identificacion: 'CC', nit: '12345', email: 'ana@example.com', rol: 3, csrf_token: 'token'
   });
   assert.equal(RansaLogic.validateNewUser(userPayload).isValid, true);
+  assert.equal(RansaLogic.validateNewUser({ ...userPayload, clave: 'corta' }).isValid, false);
   assert.equal(RansaLogic.validateNewUser({ ...userPayload, email: 'no-es-correo' }).isValid, false);
   assert.equal(RansaLogic.validateNewUser({ ...userPayload, rol: NaN }).isValid, false);
+  assert.equal(RansaLogic.validatePasswordChange({ clave_actual: 'actual-segura-1', clave_nueva: 'corta', clave_confirmar: 'corta' }).isValid, false);
+  assert.equal(RansaLogic.validatePasswordChange({ clave_actual: 'actual-segura-1', clave_nueva: 'nueva-clave-12', clave_confirmar: 'nueva-clave-12' }).isValid, true);
 
   // 6. Validación de Colaboradores, Dotación y Firma
   assert.equal(RansaLogic.serializeSelectedSizes(['M', '', '32']), '["M","32"]');
@@ -298,18 +301,22 @@ test('CAPA DE CONEXIÓN: RansaConnection peticiones y carga de fragmentos', asyn
       };
     }
   });
+  dotCtx.document.querySelector = () => ({ dataset: { dotModule: 'personal' } });
   vm.runInContext(connectionSrc, dotCtx);
   const boot = await dotCtx.RansaConnection.getDotacionBootstrap();
   assert.equal(boot.csrf_token, 'tok-123');
-  assert.equal(requestedUrl, 'dotacion_api.php?accion=bootstrap');
+  assert.equal(requestedUrl, 'dotacion_api.php?accion=bootstrap&vista=personal');
 
+  dotCtx.document.querySelector = () => ({ dataset: { dotModule: 'acta' } });
   await dotCtx.RansaConnection.getActaDotacion(17, 2026);
-  assert.equal(requestedUrl, 'dotacion_api.php?accion=acta&colaborador_id=17&vigencia_id=2026');
+  assert.equal(requestedUrl, 'dotacion_api.php?accion=acta&colaborador_id=17&vigencia_id=2026&vista=acta');
 
+  dotCtx.document.querySelector = () => ({ dataset: { dotModule: 'personal' } });
   await dotCtx.RansaConnection.savePersonalDotacion({ nombre: 'Ana', cedula: '12345' }, 'tok-123');
   assert.equal(requestedUrl, 'dotacion_api.php');
   assert.equal(requestedMethod, 'POST');
   assert.equal(JSON.parse(requestedBody).accion, 'guardar_personal');
+  assert.equal(JSON.parse(requestedBody).vista, 'personal');
 });
 
 test('CAPA DE FRONT / UI: RansaUI orquestación, puentes legacy y delegación', () => {

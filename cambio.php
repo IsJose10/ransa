@@ -58,13 +58,13 @@ $email_usuario = $_SESSION["email"] ?? '';
           <label for="clave_nueva" class="form-label fw-semibold text-dark mb-1">Nueva contraseña</label>
           <div class="input-group">
             <span class="input-group-text"><i class="fa-solid fa-key text-muted"></i></span>
-            <input type="password" class="form-control" id="clave_nueva" name="clave_nueva" placeholder="Ingrese su nueva contraseña" autocomplete="new-password" required>
+            <input type="password" class="form-control" id="clave_nueva" name="clave_nueva" minlength="12" maxlength="72" placeholder="Ingrese su nueva contraseña" autocomplete="new-password" required>
             <button class="btn btn-toggle-password" type="button" tabindex="-1" title="Mostrar/ocultar contraseña" onclick="togglePassword('clave_nueva')">
               <i class="fa-solid fa-eye" id="icon_clave_nueva"></i>
             </button>
           </div>
           <div class="form-text text-muted small">
-            <i class="fa-solid fa-circle-info me-1"></i> La contraseña debe tener al menos 4 caracteres.
+            <i class="fa-solid fa-circle-info me-1"></i> La contraseña debe tener entre 12 y 72 caracteres.
           </div>
         </div>
 
@@ -73,7 +73,7 @@ $email_usuario = $_SESSION["email"] ?? '';
           <label for="clave_confirmar" class="form-label fw-semibold text-dark mb-1">Confirmar nueva contraseña</label>
           <div class="input-group">
             <span class="input-group-text"><i class="fa-solid fa-shield-check text-muted"></i></span>
-            <input type="password" class="form-control" id="clave_confirmar" name="clave_confirmar" placeholder="Confirme su nueva contraseña" autocomplete="new-password" required>
+            <input type="password" class="form-control" id="clave_confirmar" name="clave_confirmar" minlength="12" maxlength="72" placeholder="Confirme su nueva contraseña" autocomplete="new-password" required>
             <button class="btn btn-toggle-password" type="button" tabindex="-1" title="Mostrar/ocultar contraseña" onclick="togglePassword('clave_confirmar')">
               <i class="fa-solid fa-eye" id="icon_clave_confirmar"></i>
             </button>

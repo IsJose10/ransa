@@ -47,7 +47,8 @@ if (!$roles) {
 			</div>
 			<div class="col-md-6">
 				<label class="form-label" for="clave">Contraseña inicial</label>
-				<input class="form-control" type="password" id="clave" minlength="4" maxlength="72" autocomplete="new-password" required>
+				<input class="form-control" type="password" id="clave" minlength="12" maxlength="72" autocomplete="new-password" required>
+				<div class="form-text text-muted small">Debe tener entre 12 y 72 caracteres.</div>
 			</div>
 			<div class="col-md-6">
 				<label class="form-label" for="rol">Rol inicial</label>

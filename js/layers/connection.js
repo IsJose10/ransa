@@ -278,54 +278,18 @@
       return datos;
     },
 
-    /**
-     * Solicita el token CSRF de sesión para guardar colaborador y dotación
-     */
-    async getColaboradorToken() {
-      const response = await fetch('colaboradores_dotacion_guardar.php?accion=token', {
-        credentials: 'same-origin'
-      });
-      const result = await response.json();
-      if (!response.ok || !result.csrf_token) {
-        throw new Error(result.message || 'No se pudo iniciar una sesión segura.');
-      }
-      return result.csrf_token;
-    },
-
-    /**
-     * Envía el registro completo de colaborador, dotación y firma
-     */
-    async saveColaborador(payload, csrfToken) {
-      const response = await fetch('colaboradores_dotacion_guardar.php', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': csrfToken
-        },
-        body: JSON.stringify(payload)
-      });
-      const contentType = response.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        throw new Error('La sesión terminó o el servidor respondió en un formato inesperado. Inicia sesión y vuelve a intentarlo.');
-      }
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.message || 'No se pudo guardar el registro.');
-      }
-      return result;
-    },
-
     async dotApi(method, accion, data = {}, csrfToken = '') {
       const isGet = method === 'GET';
-      const url = isGet ? buildUrl('dotacion_api.php', { accion, ...data }) : 'dotacion_api.php';
+      const vista = document.querySelector('[data-dot-module]')?.dataset.dotModule || '';
+      const payload = { accion, ...data, vista };
+      const url = isGet ? buildUrl('dotacion_api.php', payload) : 'dotacion_api.php';
       const opts = isGet
         ? { cache: 'no-store', credentials: 'same-origin' }
         : {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-            body: JSON.stringify({ accion, ...data })
+            body: JSON.stringify(payload)
           };
       const res = await fetch(url, opts);
       if (!(res.headers.get('content-type') || '').includes('application/json')) {

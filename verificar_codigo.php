@@ -5,13 +5,18 @@ require_once __DIR__ . '/login_security.php';
 
 function mostrarFormularioCodigo(string $mensaje = '', int $status = 200): void
 {
+	global $isLocalDevelopment;
 	http_response_code($status);
 	$mensajeSeguro = htmlspecialchars($mensaje, ENT_QUOTES, 'UTF-8');
 	$csrf = htmlspecialchars($_SESSION['pending_admin_mfa']['csrf'], ENT_QUOTES, 'UTF-8');
 	echo '<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
 	echo '<title>Verificación de seguridad | SIAC</title><main><h1>Verificación de seguridad</h1>';
 	if ($mensaje !== '') echo '<p role="alert">' . $mensajeSeguro . '</p>';
-	echo '<p>Ingresa el código enviado al correo registrado. El código vence en 5 minutos.</p>';
+	echo '<p>Ingresa el código de verificación. Vence en 5 minutos.</p>';
+	if ($isLocalDevelopment && !empty($_SESSION['pending_admin_mfa']['local_code'])) {
+		echo '<p role="status">Código local de desarrollo: <strong>' .
+			htmlspecialchars($_SESSION['pending_admin_mfa']['local_code'], ENT_QUOTES, 'UTF-8') . '</strong></p>';
+	}
 	echo '<form method="post" action="verificar_codigo.php">';
 	echo '<input type="hidden" name="csrf" value="' . $csrf . '">';
 	echo '<label for="code">Código de seis dígitos</label> ';
@@ -48,9 +53,9 @@ if (!hash_equals((string) $pending['csrf'], $csrf)) {
 	exit;
 }
 
-$rateLimitKey = getenv('RANSA_RATE_LIMIT_KEY');
+$rateLimitKey = getLoginRateLimitKey($isLocalDevelopment);
 $remoteAddress = $_SERVER['REMOTE_ADDR'] ?? '';
-if ($rateLimitKey === false || strlen($rateLimitKey) < 32 || !filter_var($remoteAddress, FILTER_VALIDATE_IP)) {
+if ($rateLimitKey === null || !filter_var($remoteAddress, FILTER_VALIDATE_IP)) {
 	error_log('Login security configuration is missing or invalid.');
 	http_response_code(503);
 	exit('La verificación no está disponible temporalmente.');
@@ -103,7 +108,7 @@ if (!clearLoginFailure($dbmy, 'account', $accountHash) ||
 }
 
 $user = $dbmy->Execute(
-	'SELECT u.id, u.nombre, u.nit, u.email FROM usuarios u
+	'SELECT u.id, u.nombre, u.nit, u.email, u.session_version FROM usuarios u
 	WHERE u.id = ? AND u.estado = 1
 	AND EXISTS (
 		SELECT 1 FROM rol r
@@ -132,7 +137,9 @@ $_SESSION['nit'] = $user->fields['nit'];
 $_SESSION['email'] = $user->fields['email'];
 $_SESSION['autentificado'] = 'SI';
 $_SESSION['ultimoAcceso'] = date('Y-n-j H:i:s');
+$_SESSION['session_version'] = (int) $user->fields['session_version'];
 $_SESSION['csrf'] = bin2hex(random_bytes(32));
+ransaAuditLog($dbmy, 'login_success');
 
 header('Location: contexto.php');
 exit;

@@ -9,10 +9,19 @@
     <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill" id="active-colab-badge">Sin colaborador seleccionado</span>
   </div>
 
-  <div class="colab-context-bar no-print mb-3 row g-2 align-items-end">
-    <div class="col-md-5"><label class="form-label small fw-semibold mb-1" for="global-colaborador-select">Colaborador activo</label><select class="form-select form-select-sm" id="global-colaborador-select"><option value="">-- Nuevo colaborador --</option></select></div>
-    <div class="col-md-5"><label class="form-label small fw-semibold mb-1" for="global-cedula-search">Buscar por cédula o nombre</label><input class="form-control form-control-sm" id="global-cedula-search" type="search" placeholder="Cédula o nombre..."></div>
-    <div class="col-md-2"><button class="btn btn-sm btn-outline-secondary w-100" id="btn-nuevo-colaborador" type="button"><i class="fa-solid fa-user-plus me-1"></i>Nuevo</button></div>
+  <!-- Filtro de colaboradores existentes (sin lista desplegable) -->
+  <div class="colab-picker no-print mb-3" data-colab-picker data-allow-new="true">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <label class="form-label small fw-semibold mb-0" for="picker-search-colab">Filtrar colaborador existente (nombre o cédula)</label>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-picker-clear>
+        <i class="fa-solid fa-user-plus me-1" aria-hidden="true"></i>Nuevo colaborador
+      </button>
+    </div>
+    <div class="input-group input-group-sm">
+      <span class="input-group-text"><i class="fa-solid fa-magnifying-glass text-muted" aria-hidden="true"></i></span>
+      <input class="form-control" id="picker-search-colab" type="search" data-picker-input placeholder="Escribe nombre o número de cédula para filtrar...">
+    </div>
+    <div class="colab-picker__results" data-picker-results hidden></div>
   </div>
 
   <nav class="form-tabs no-print" role="tablist" aria-label="Pasos de dotación">
@@ -55,7 +64,12 @@
         <div class="col-md-4"><label class="form-label fw-semibold" for="lab-tipo-contrato">TIPO DE CONTRATO</label><select class="form-select" id="lab-tipo-contrato" name="tipo_contrato"></select></div>
         <div class="col-md-4"><label class="form-label fw-semibold" for="lab-agencia">AGENCIA</label><select class="form-select" id="lab-agencia" name="agencia"></select></div>
         <div class="col-md-4"><label class="form-label fw-semibold" for="lab-estado">ESTADO</label><select class="form-select" id="lab-estado" name="estado"></select></div>
-        <div class="col-md-4"><label class="form-label fw-semibold" for="lab-jefe-id">JEFE INMEDIATO</label><select class="form-select" id="lab-jefe-id" name="jefe_inmediato_id"></select></div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold" for="lab-jefe-search">JEFE INMEDIATO</label>
+          <input type="hidden" id="lab-jefe-id" name="jefe_inmediato_id">
+          <input class="form-control" id="lab-jefe-search" type="search" placeholder="Filtrar jefe por nombre o cédula...">
+          <div class="colab-picker__results colab-picker__results--compact" id="lab-jefe-results" hidden></div>
+        </div>
         <div class="col-md-4"><label class="form-label fw-semibold" for="lab-gerencia">GERENCIA</label><input class="form-control" id="lab-gerencia" name="gerencia" list="dl-gerencias"><datalist id="dl-gerencias"></datalist></div>
         <div class="col-md-4"><label class="form-label fw-semibold" for="lab-centro-costo">CENTRO DE COSTOS</label><input class="form-control" id="lab-centro-costo" name="centro_costo" list="dl-centros-costo"><datalist id="dl-centros-costo"></datalist></div>
         <div class="col-md-4"><label class="form-label fw-semibold" for="lab-nombre-centro-costo">NOMBRE CENTRO DE COSTOS</label><input class="form-control" id="lab-nombre-centro-costo" name="nombre_centro_costo" list="dl-nombres-centro-costo"><datalist id="dl-nombres-centro-costo"></datalist></div>

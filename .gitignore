@@ -5,3 +5,13 @@ RELEASE.md
 node_modules/
 .vite/
 dist/
+/bases_datos/usb_defglobales.inc
+/.env
+/.env.*
+!/.env.example
+/backups/
+/db-backups/
+*.sql.gz
+*.dump
+*.bak
+*.backup
